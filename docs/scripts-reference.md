@@ -110,8 +110,9 @@ python -m src.dsp.extractor "path/to.mp3"
 
 ## Standalone analysis scripts (repo root)
 
-Two self-contained scripts run the real DSP/AI code without the DB or CLI. Both write to `results/`
-(gitignored) and are headless-safe (plots saved as PNGs; nothing opens a window unless `--show`).
+Two self-contained scripts run the real DSP/AI code without the DB or CLI (a third, `clean_tracklist.py`,
+is a text-cleaning utility — see below). They write to `results/`
+(gitignored) and the two analysis scripts are headless-safe (plots saved as PNGs; nothing opens a window unless `--show`).
 
 ```bash
 # detect_structure.py — breakdown/drop structure reported in BAR numbers
@@ -128,6 +129,39 @@ python demo_capabilities.py [track.mp3] [--show]
 #   ingestion → 4 DSP engines → mood classifier → SQLite + similarity + Traktor NML → transitions/playlist
 #   mirrors console output to results/demo_report.txt; plots to results/plots/*.png
 ```
+
+### clean_tracklist.py — tracklist text cleaner (OpenAI Batch API)
+
+Turns a dirty one-track-per-line text file (`tracklist.txt`: file names / playlist dumps like
+`04[1] James Venturi ~ People (Microdinamic Rmx)`) into structured rows. Uses `kitai.batch`
+(`pip install git+https://github.com/laceto/kitai.git`; NOT in `requirements.txt`) and needs
+`OPENAI_API_KEY` in `.env`. Batch = 50% cheaper, async (up to 24 h). Not part of the audio pipeline.
+
+> Installing kitai pulls `langchain 0.3.x`, which downgrades `langchain-core` and breaks `langgraph`
+> (Track Tuner). Re-pin afterwards: `pip install "langchain-core==1.4.8"` (`pip check` will still
+> complain about `langchain`; nothing in the project uses it).
+
+```bash
+python clean_tracklist.py submit         # one gpt-4.1-mini request per line; job id -> results/tracklist_clean_job.txt
+python clean_tracklist.py fetch [JOB_ID] # polls (30 s), downloads, parses; JOB_ID defaults to the saved one
+#   writes results/tracklist_clean.json + .csv: dirty, clean, artist, title, remixer, year, label, error
+#   `dirty` is always the source line; year/label are only filled if literally in the line (else null)
+```
+
+Key functions (all in `clean_tracklist.py`):
+
+| Function | Role |
+|---|---|
+| `CleanTrack` | Pydantic output schema (strict mode via `response_format()` / `_strict()`) |
+| `read_lines()` / `build_tasks(lines)` | non-empty lines → `/v1/chat/completions` batch tasks, `custom_id = t<index>` |
+| `submit()` / `fetch(job_id)` | kitai `submit_batch_job` / `poll_until_complete` + `download_batch_results` |
+| `parse(results, lines)` | merge model output with the dirty line; per-item failures land in `error`, not raised |
+| `normalize_feat(row)` | featured artists always `Main feat. Guest` (feat/ft/featuring/con; never `&`), rebuilds `clean` |
+| `OVERRIDES` / `apply_overrides(rows)` | hand corrections keyed by the dirty line, applied last — **re-running `fetch` keeps them** |
+
+Known model artefacts handled in code: title echoed as artist when the line has no artist (artist set to
+null); remixer echoed as a `feat.` guest; version names (e.g. `(Refreshed)`) taken as remixer. Fix any
+further bad rows by adding an `OVERRIDES` entry rather than editing the output files.
 
 ## Tests / lint
 
