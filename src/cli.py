@@ -15,6 +15,7 @@ from .ai import generate_playlist, playlist_summary
 from .ingestion.loader import AudioLoader
 from .dsp.spectrogram import compute_and_save_spectrogram, DEFAULT_SPECTROGRAM_DIR
 from .matching.similarity import find_similar_tracks
+from .matching.recursive_similarity_excel import export_recursive_similarity_chain
 from .dsp.mood_engine import camelot_to_open_key
 
 
@@ -197,6 +198,51 @@ def cmd_find_similar(args):
         print(tabulate(rows, headers=headers, tablefmt='grid'))
     else:
         print("No similar tracks found.")
+
+    return 0
+
+
+def cmd_recursive_similar_excel(args):
+    """Build a recursive nearest-neighbor chain and export it to Excel."""
+    print_section("Recursive Similarity (Excel)")
+    print(f"Start track: {args.start_track}")
+    print(f"Requested similar tracks: {args.count}")
+    print(f"Input workbook: {args.input_xlsx}")
+    print(f"Input sheet: {args.sheet}")
+
+    try:
+        chain, meta, out_path = export_recursive_similarity_chain(
+            input_xlsx=args.input_xlsx,
+            start_track=args.start_track,
+            count=args.count,
+            output_xlsx=args.output,
+            sheet_name=args.sheet,
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"Error: {exc}")
+        return 1
+
+    print(f"\nSaved: {out_path}")
+    print(f"Resolved start: {meta['start_track_resolved']}")
+    print(f"Returned similar tracks: {meta['returned_similar_count']}")
+    print(f"Candidate pool: {meta['candidate_pool_size']}")
+    print(f"Feature count: {meta['feature_count']}")
+
+    preview = chain[['step', 'track_id', 'file_name', 'distance_from_previous']].head(15)
+    headers = ['Step', 'ID', 'File', 'Dist From Prev']
+    rows = [
+        [
+            int(r.step),
+            int(r.track_id) if r.track_id == r.track_id else 'N/A',
+            str(r.file_name)[:48],
+            f"{float(r.distance_from_previous):.6f}",
+        ]
+        for r in preview.itertuples(index=False)
+    ]
+    print("\nPreview:")
+    print(tabulate(rows, headers=headers, tablefmt='grid'))
+    if len(chain) > len(preview):
+        print(f"... ({len(chain) - len(preview)} more rows in Excel)")
 
     return 0
 
@@ -517,6 +563,7 @@ Examples:
   python -m src.cli analyze --workers 4        # Analyze using 4 parallel workers
   python -m src.cli list-tracks                # Show all tracks
   python -m src.cli find-similar 1 --top-k 5   # Find tracks similar to ID 1
+  python -m src.cli recursive-similar-excel "Track.mp3" 20   # Recursive chain -> Excel
   python -m src.cli generate-playlist 1 10 5   # Create 5-track playlist from 1→10
   python -m src.cli cluster-library --n-clusters 8   # Group similar tracks into 8 clusters
   python -m src.cli export-traktor out.nml     # Export to Traktor
@@ -551,6 +598,37 @@ Examples:
     similar_parser.add_argument('--db', help='Database path (default: db/djia.db)')
     similar_parser.add_argument('--top-k', type=int, default=5, help='Number of results')
     similar_parser.set_defaults(func=cmd_find_similar)
+
+    # Recursive similarity to Excel command
+    recursive_parser = subparsers.add_parser(
+        'recursive-similar-excel',
+        help='Export recursive nearest-neighbor similarity chain to Excel',
+    )
+    recursive_parser.add_argument(
+        'start_track',
+        help='Start track file_name (exact preferred; contains fallback)',
+    )
+    recursive_parser.add_argument(
+        'count',
+        type=int,
+        help='Number of similar tracks to add recursively',
+    )
+    recursive_parser.add_argument(
+        '--input-xlsx',
+        default='results/tracks_analysis_inspection.xlsx',
+        help='Input workbook path (default: results/tracks_analysis_inspection.xlsx)',
+    )
+    recursive_parser.add_argument(
+        '--sheet',
+        default='tracks',
+        help='Input sheet name (default: tracks)',
+    )
+    recursive_parser.add_argument(
+        '--output',
+        default='results/recursive_similarity_chain.xlsx',
+        help='Output Excel path (default: results/recursive_similarity_chain.xlsx)',
+    )
+    recursive_parser.set_defaults(func=cmd_recursive_similar_excel)
 
     # Generate playlist command
     playlist_parser = subparsers.add_parser('generate-playlist', help='Generate a DJ playlist')
