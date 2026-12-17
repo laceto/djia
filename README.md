@@ -253,7 +253,9 @@ Generate an optimal DJ playlist.
 ```bash
 python -m src.cli generate-playlist START_ID END_ID [STEPS] [OPTIONS]
   --db PATH             Database path (default: db/djia.db)
+  --via-id ID           Optional required waypoint track ID
   # Example: generate-playlist 1 10 5  → 5-track path from track 1 to 10
+  # Example: generate-playlist 1 10 7 --via-id 42  → force track 42 in the middle
 ```
 
 #### `cluster-library`

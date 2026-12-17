@@ -1,6 +1,6 @@
 """Playlist generator for creating optimal DJ sets."""
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 from heapq import heappush, heappop
 from .transition_mapper import build_transition_graph, score_transition
 
@@ -10,6 +10,7 @@ def generate_playlist(
     start_track_id: int,
     end_track_id: int,
     num_steps: int = 5,
+    via_track_id: Optional[int] = None,
 ) -> Optional[List[int]]:
     """
     Generate an optimal transition path between two tracks.
@@ -22,6 +23,8 @@ def generate_playlist(
         start_track_id: ID of starting track
         end_track_id: ID of ending track
         num_steps: Number of intermediate steps (including start/end)
+        via_track_id: Optional required waypoint track ID that must appear
+            somewhere in the middle of the generated playlist
 
     Returns:
         List of track IDs representing the optimal path, or None if no path found
@@ -37,8 +40,68 @@ def generate_playlist(
     if num_steps < 2:
         return [start_track_id] if start_track_id == end_track_id else None
 
+    if via_track_id is not None and via_track_id not in all_tracks:
+        return None
+
+    if via_track_id in (start_track_id, end_track_id):
+        via_track_id = None
+
+    if via_track_id is not None and num_steps < 3:
+        return None
+
     # Build transition graph
     graph = build_transition_graph(all_tracks)
+
+    if via_track_id is not None:
+        # Split requested steps across two legs:
+        # start -> via and via -> end. Combined path keeps exactly num_steps tracks.
+        # If total tracks is N, then:
+        #   leg1_len + leg2_len - 1 = N  =>  leg1_len + leg2_len = N + 1
+        # with each leg needing at least 2 tracks.
+        extra_slots = num_steps - 3  # tracks besides start/via/end
+        d_start_via = _simple_distance(all_tracks[start_track_id], all_tracks[via_track_id])
+        d_via_end = _simple_distance(all_tracks[via_track_id], all_tracks[end_track_id])
+        total_d = d_start_via + d_via_end
+
+        if total_d <= 1e-9:
+            extra_left = extra_slots // 2
+        else:
+            extra_left = int(round(extra_slots * (d_start_via / total_d)))
+            extra_left = max(0, min(extra_left, extra_slots))
+        extra_right = extra_slots - extra_left
+
+        leg1_len = 2 + extra_left
+        leg2_len = 2 + extra_right
+
+        leg1 = _dijkstra_path(
+            all_tracks,
+            graph,
+            start_track_id,
+            via_track_id,
+            leg1_len,
+        )
+        if not leg1:
+            return None
+
+        # Prevent repeats from first leg (except the via endpoint).
+        banned_for_leg2 = set(leg1[:-1])
+        leg2 = _dijkstra_path(
+            all_tracks,
+            graph,
+            via_track_id,
+            end_track_id,
+            leg2_len,
+            banned_ids=banned_for_leg2,
+        )
+        if not leg2:
+            return None
+
+        playlist = leg1 + leg2[1:]
+        if len(playlist) != num_steps:
+            return None
+        if len(playlist) != len(set(playlist)):
+            return None
+        return playlist
 
     # Use Dijkstra-based approach to find best path
     playlist = _dijkstra_path(
@@ -54,6 +117,7 @@ def _dijkstra_path(
     start_id: int,
     end_id: int,
     num_steps: int,
+    banned_ids: Optional[Set[int]] = None,
 ) -> Optional[List[int]]:
     """
     Find optimal path using modified Dijkstra's algorithm.
@@ -62,6 +126,10 @@ def _dijkstra_path(
     1. Transition quality (high scores)
     2. Path length (exactly num_steps)
     """
+    banned = set(banned_ids or set())
+    banned.discard(start_id)
+    banned.discard(end_id)
+
     # Priority queue: (negative_score, current_id, path_length, path)
     heap = [(-1.0, start_id, 1, [start_id])]
     visited = {}  # (node, path_length) -> best_score
@@ -92,6 +160,8 @@ def _dijkstra_path(
             for next_id, transition_score in graph[current_id][:10]:  # Top 10 transitions
                 if next_id in path:  # Avoid loops
                     continue
+                if next_id in banned:
+                    continue
 
                 # Boost score if moving toward end_id
                 distance_to_end = _simple_distance(
@@ -105,7 +175,9 @@ def _dijkstra_path(
     # If we didn't reach end_id exactly, find closest path
     if best_path is None:
         # Fallback: greedy approach
-        best_path = _greedy_path(all_tracks, graph, start_id, end_id, num_steps)
+        best_path = _greedy_path(
+            all_tracks, graph, start_id, end_id, num_steps, banned_ids=banned
+        )
 
     return best_path
 
@@ -142,6 +214,7 @@ def _greedy_path(
     start_id: int,
     end_id: int,
     num_steps: int,
+    banned_ids: Optional[Set[int]] = None,
 ) -> List[int]:
     """
     Greedy fallback: always pick the best next track.
@@ -151,6 +224,9 @@ def _greedy_path(
     path = [start_id]
     current_id = start_id
     used = {start_id}
+    banned = set(banned_ids or set())
+    banned.discard(start_id)
+    banned.discard(end_id)
 
     for _ in range(num_steps - 2):  # -2 for start and end
         if current_id not in graph or not graph[current_id]:
@@ -158,7 +234,7 @@ def _greedy_path(
             available = [
                 (tid, tid == end_id)
                 for tid, _ in graph.get(current_id, [])
-                if tid not in used
+                if tid not in used and tid not in banned
             ]
             if not available:
                 break
@@ -167,7 +243,7 @@ def _greedy_path(
             # Pick best transition that's not already used
             next_id = None
             for candidate_id, _ in graph[current_id]:
-                if candidate_id not in used:
+                if candidate_id not in used and candidate_id not in banned:
                     next_id = candidate_id
                     break
 
@@ -187,7 +263,7 @@ def _greedy_path(
         # Pad with intermediate tracks
         while len(path) < num_steps and current_id in graph:
             for next_id, _ in graph[current_id]:
-                if next_id not in used:
+                if next_id not in used and next_id not in banned:
                     path.insert(-1, next_id)  # Insert before end
                     used.add(next_id)
                     current_id = next_id
