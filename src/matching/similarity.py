@@ -36,15 +36,31 @@ SIMILARITY_FEATURES = [
     'vocal_presence',
 ]
 
+MOOD_FEATURES = [
+    'dark',
+    'hypnotic',
+    'euphoric',
+    'aggressive',
+    'industrial',
+    'minimal',
+]
 
-def _raw_row(track_features: Dict, corpus_means: Optional[List[float]] = None) -> List[float]:
+
+def _raw_row(
+    track_features: Dict,
+    corpus_means: Optional[List[float]] = None,
+    feature_names: Optional[List[str]] = None,
+) -> List[float]:
     """
-    Build one raw (unscaled) SIMILARITY_FEATURES row, imputing None as the
+    Build one raw (unscaled) feature row, imputing None as the
     corpus mean for that column (or 0.0 if no corpus_means given yet, e.g.
     while the means themselves are being computed).
     """
+    if feature_names is None:
+        feature_names = SIMILARITY_FEATURES
+
     row = []
-    for i, feature_name in enumerate(SIMILARITY_FEATURES):
+    for i, feature_name in enumerate(feature_names):
         value = track_features.get(feature_name)
         if value is None:
             value = corpus_means[i] if corpus_means is not None else 0.0
@@ -52,7 +68,10 @@ def _raw_row(track_features: Dict, corpus_means: Optional[List[float]] = None) -
     return row
 
 
-def fit_scaler(all_track_features: List[Dict]) -> Tuple[StandardScaler, List[float]]:
+def fit_scaler(
+    all_track_features: List[Dict],
+    feature_names: Optional[List[str]] = None,
+) -> Tuple[StandardScaler, List[float]]:
     """
     Fit a StandardScaler across an entire corpus of tracks (one row per
     track, one column per SIMILARITY_FEATURES entry).
@@ -78,12 +97,15 @@ def fit_scaler(all_track_features: List[Dict]) -> Tuple[StandardScaler, List[flo
         its candidates already covers this, but callers that transform a
         fresh row later need the same imputation values).
     """
-    n_features = len(SIMILARITY_FEATURES)
+    if feature_names is None:
+        feature_names = SIMILARITY_FEATURES
+
+    n_features = len(feature_names)
     sums = [0.0] * n_features
     counts = [0] * n_features
 
     for track_features in all_track_features:
-        for i, feature_name in enumerate(SIMILARITY_FEATURES):
+        for i, feature_name in enumerate(feature_names):
             value = track_features.get(feature_name)
             if value is not None:
                 sums[i] += float(value)
@@ -92,7 +114,7 @@ def fit_scaler(all_track_features: List[Dict]) -> Tuple[StandardScaler, List[flo
     corpus_means = [sums[i] / counts[i] if counts[i] > 0 else 0.0 for i in range(n_features)]
 
     matrix = np.array(
-        [_raw_row(tf, corpus_means) for tf in all_track_features],
+        [_raw_row(tf, corpus_means, feature_names=feature_names) for tf in all_track_features],
         dtype=np.float64,
     )
 
@@ -103,10 +125,18 @@ def fit_scaler(all_track_features: List[Dict]) -> Tuple[StandardScaler, List[flo
 
 
 def transform_one(
-    scaler: StandardScaler, track_features: Dict, corpus_means: List[float]
+    scaler: StandardScaler,
+    track_features: Dict,
+    corpus_means: List[float],
+    feature_names: Optional[List[str]] = None,
 ) -> np.ndarray:
     """Transform a single track's features into the corpus-normalized vector space."""
-    row = np.array([_raw_row(track_features, corpus_means)], dtype=np.float64)
+    if feature_names is None:
+        feature_names = SIMILARITY_FEATURES
+    row = np.array(
+        [_raw_row(track_features, corpus_means, feature_names=feature_names)],
+        dtype=np.float64,
+    )
     return scaler.transform(row).flatten()
 
 
@@ -336,7 +366,10 @@ def find_similar_tracks(
         conn.close()
 
 
-def batch_normalize_all_tracks(db_path: str = "db/djia.db") -> Dict[int, np.ndarray]:
+def batch_normalize_all_tracks(
+    db_path: str = "db/djia.db",
+    include_mood: bool = False,
+) -> Dict[int, np.ndarray]:
     """
     Pre-compute and cache normalized feature vectors for all tracks, fit
     across the whole corpus in one pass.
@@ -356,22 +389,37 @@ def batch_normalize_all_tracks(db_path: str = "db/djia.db") -> Dict[int, np.ndar
     conn.row_factory = sqlite3.Row
 
     try:
-        cursor = conn.execute(
-            """
-            SELECT t.id, f.*
-            FROM tracks t
-            LEFT JOIN features f ON t.id = f.track_id
-            """
-        )
+        if include_mood:
+            cursor = conn.execute(
+                """
+                SELECT t.id, f.*, m.dark, m.hypnotic, m.euphoric,
+                       m.aggressive, m.industrial, m.minimal
+                FROM tracks t
+                LEFT JOIN features f ON t.id = f.track_id
+                LEFT JOIN mood m ON t.id = m.track_id
+                """
+            )
+            feature_names = SIMILARITY_FEATURES + MOOD_FEATURES
+        else:
+            cursor = conn.execute(
+                """
+                SELECT t.id, f.*
+                FROM tracks t
+                LEFT JOIN features f ON t.id = f.track_id
+                """
+            )
+            feature_names = SIMILARITY_FEATURES
 
         rows = [dict(row) for row in cursor.fetchall()]
         if not rows:
             return {}
 
-        scaler, corpus_means = fit_scaler(rows)
+        scaler, corpus_means = fit_scaler(rows, feature_names=feature_names)
 
         return {
-            row['id']: transform_one(scaler, row, corpus_means)
+            row['id']: transform_one(
+                scaler, row, corpus_means, feature_names=feature_names
+            )
             for row in rows
         }
 
