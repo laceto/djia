@@ -66,7 +66,7 @@ def cluster_library(
     if n_clusters is None and distance_threshold is None:
         distance_threshold = DEFAULT_DISTANCE_THRESHOLD
 
-    vectors = batch_normalize_all_tracks(db_path)
+    vectors = batch_normalize_all_tracks(db_path, include_mood=True)
     if not vectors:
         return {}
 

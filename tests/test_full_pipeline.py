@@ -266,3 +266,22 @@ class TestPlaylistGeneration:
 
         # Check for duplicates
         assert len(playlist) == len(set(playlist))
+
+    def test_playlist_with_via_includes_waypoint(self, sample_tracks_data):
+        """Playlist should include via track when requested."""
+        playlist = generate_playlist(
+            sample_tracks_data, 1, 3, num_steps=4, via_track_id=2
+        )
+
+        assert playlist is not None
+        assert len(playlist) == 4
+        assert playlist[0] == 1
+        assert playlist[-1] == 3
+        assert 2 in playlist[1:-1]
+
+    def test_playlist_with_via_rejects_too_few_steps(self, sample_tracks_data):
+        """Cannot force a middle waypoint when there are fewer than 3 steps."""
+        playlist = generate_playlist(
+            sample_tracks_data, 1, 3, num_steps=2, via_track_id=2
+        )
+        assert playlist is None

@@ -9,6 +9,10 @@ from .similarity import (
     find_similar_tracks,
 )
 from .clustering import cluster_library, describe_clusters
+from .recursive_similarity_excel import (
+    compute_recursive_similarity_chain,
+    export_recursive_similarity_chain,
+)
 
 __all__ = [
     'fit_scaler',
@@ -19,4 +23,6 @@ __all__ = [
     'find_similar_tracks',
     'cluster_library',
     'describe_clusters',
+    'compute_recursive_similarity_chain',
+    'export_recursive_similarity_chain',
 ]
