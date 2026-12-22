@@ -163,6 +163,32 @@ Known model artefacts handled in code: title echoed as artist when the line has 
 null); remixer echoed as a `feat.` guest; version names (e.g. `(Refreshed)`) taken as remixer. Fix any
 further bad rows by adding an `OVERRIDES` entry rather than editing the output files.
 
+### score_essentia_moods.py + import_essentia_moods.py — real Essentia mood scores
+
+Scores tracks with Essentia's pretrained Discogs-EffNet heads (danceability, happy, sad, relaxed,
+aggressive, engagement, approachability; 0..1) into the `essentia_mood` table. Two steps because
+`essentia-tensorflow` has **no Windows build** — scoring runs in WSL/Linux, the import runs on Windows.
+
+```bash
+# 1. WSL one-time setup (no sudo): virtualenv + essentia-tensorflow + models in ~/essentia-models
+python3 -m pip install --user --break-system-packages virtualenv
+~/.local/bin/virtualenv ~/essentia-env && ~/essentia-env/bin/pip install essentia-tensorflow
+#    models from https://essentia.upf.edu/models/ : feature-extractors/discogs-effnet/discogs-effnet-bs64-1.pb
+#    + classification-heads/{danceability,mood_happy,mood_sad,mood_relaxed,mood_aggressive}/*-discogs-effnet-1.pb
+#    + approachability_regression / engagement_regression heads (each .pb with its .json)
+
+# 2. score (inside WSL). TRACKS.tsv = track_id<TAB>file_name<TAB>/mnt/c/... path, one per line
+~/essentia-env/bin/python score_essentia_moods.py TRACKS.tsv essentia.csv [track_id ...]
+#    resumable (ids already in the CSV are skipped); per-track failures are printed and skipped; ~4 s/track on CPU
+
+# 3. load into the DB (Windows, repo root) — idempotent upsert, creates the table if the DB predates it
+python import_essentia_moods.py essentia.csv [--db db/djia.db]
+```
+
+Validated against Essentia's web demo on 15 tracks: mean abs. difference 0.004–0.028 per target, correlation
+≥0.94 where the target varies. Under `wsl -- bash`, run long jobs via the shell's own background mode (a `nohup … &`
+inside a one-shot `wsl` call dies when the call returns).
+
 ## Tests / lint
 
 See `testing-rules.md`:

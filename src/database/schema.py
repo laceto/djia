@@ -98,6 +98,24 @@ CREATE TABLE IF NOT EXISTS mood (
     FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
 );
 
+-- Essentia mood table: pretrained Essentia Discogs-EffNet heads, scored by
+-- score_essentia_moods.py (WSL) and loaded by import_essentia_moods.py.
+-- All values are 0..1 model outputs averaged over the track. Danceability and
+-- engagement saturate near 1.0 on techno/house. Separate from `mood` (rule-based).
+CREATE TABLE IF NOT EXISTS essentia_mood (
+    track_id INTEGER PRIMARY KEY,
+    danceability REAL,
+    happy REAL,
+    sad REAL,
+    relaxed REAL,
+    aggressive REAL,
+    engagement REAL,
+    approachability REAL,
+    model TEXT NOT NULL DEFAULT 'discogs-effnet-bs64-1',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
+);
+
 -- Segments table: track structure segments
 -- method: how the segments were derived — 'spectral' (novelty detection)
 -- or 'phrase<N>' (fixed N-bar phrase grid, e.g. 'phrase16')

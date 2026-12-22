@@ -66,7 +66,8 @@ Root holds only: `pyproject.toml`/`requirements.txt`, `CLAUDE.md`, the `*-rules.
 `README.md`, the two current reference guides (`PARAMETER_REFERENCE.md`,
 `LANGGRAPH_TRACK_TUNER_README.md`), and standalone analysis scripts
 (`demo_capabilities.py` — full 5-phase tour; `detect_structure.py` — drop/breakdown bars;
-`clean_tracklist.py` — dirty tracklist → structured artist/title/remixer/year/label via OpenAI Batch).
+`clean_tracklist.py` — dirty tracklist → structured artist/title/remixer/year/label via OpenAI Batch;
+`score_essentia_moods.py` (WSL) + `import_essentia_moods.py` — real Essentia mood scores → `essentia_mood` table).
 Older phase/tuning docs are archived under `docs/archive/`.
 
 ## Reference Docs (load only what your task requires)
