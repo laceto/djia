@@ -110,6 +110,17 @@ Public entry points for programmatic use. Import the package from the repo root.
   key, dominant rule-based mood, mean `sub_ratio`/`vocal_presence`, example titles, plus Essentia
   `happy_mean`/`relaxed_mean`/`aggressive_mean`/`approachability_mean`/`voice_prob_mean`/`essentia_bpm_mean`
   when those tables are populated, else `None`).
+- **`anchored_playlist.build_similarity_matrix(db_path, weights=None, use_cache=True) -> (ids, S, info)`**
+  — full n x n similarity (diagonal 1.0) over every track with features: cosine over equal-weight `base`
+  (SIMILARITY_FEATURES minus BPM) / `bass` / `essentia` blocks, x Camelot penalty x BPM penalty (Essentia BPM
+  first). Blocks without data are skipped. `info` holds `blocks`, `bpm`, `keys`, `labels`, `cached`.
+  Cached beside the DB as `similarity_cache.npz`, keyed on DB size + mtime + weights.
+- **`anchored_playlist.build_anchored_playlist(db_path, anchors, n_tracks, keep_anchor_order=True, min_link=0.0, max_bpm_step=None, exclude=(), pool_size=80, beam=60, duplicate_threshold=0.98, weights=None, use_cache=True) -> dict`**
+  — ordered playlist containing every anchor: candidate pool (anchor neighbours + bridge tracks) -> beam
+  search per gap -> local-search polish with anchors fixed. Deterministic. `min_link`/`max_bpm_step` are soft
+  (violations are penalised, remaining ones listed in `weak_links`). Returns `ids`, `labels`,
+  `anchor_positions`, `links`, `total`, `mean_link`, `weak_links`, `bpm`, `keys`, `blocks`. Weights are
+  untuned (equal blocks); no ground truth yet.
 
 ## AI layer (`src/ai/`)
 

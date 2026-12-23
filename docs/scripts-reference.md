@@ -59,6 +59,17 @@ python -m src.cli cluster-library [--n-clusters N | --distance-threshold D] [--a
 #   Prints the blocks used, then a per-cluster table (size, BPM, modal key, sub, vocal and — when
 #   essentia_* tables are populated — happy/relaxed/aggressive/approachability means)
 
+# anchored-playlist — fixed anchor tracks, rest filled from the whole library
+python -m src.cli anchored-playlist ID [ID ...] [-n 20] [--free-order] [--min-link S] [--max-bpm-step B]
+                                    [--exclude ID ...] [--pool-size 80] [--no-cache] [--output out.csv] [--db PATH]
+#   anchors keep their given order (--free-order lets the optimizer reorder them). Maximizes the sum of
+#   adjacent similarity. Score = cosine over three equal-weight blocks (base features without BPM,
+#   bassline/sub columns, Essentia mood/voice/onsets) x Camelot key penalty x BPM penalty on Essentia BPM
+#   (falls back to features.bpm). --min-link / --max-bpm-step are soft: violating links are avoided where
+#   possible and flagged with "!" otherwise. Near-duplicate files (similarity >= 0.98, the same audio saved
+#   twice) are never both used. The full matrix is cached in db/similarity_cache.npz (rebuilt when the DB
+#   changes; ~0.6 s cold, ~0.2 s warm for 1,273 tracks).
+
 # bassline — score bassline types for tracks already in the DB (no full re-analysis)
 python -m src.cli bassline [--track-id ID [ID ...]] [--only-missing] [--workers N] [--db PATH]
 #   writes bassline_rolling/deep_sub/offbeat/staccato/drone onto the features row. ~15 s/track,

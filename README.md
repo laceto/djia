@@ -19,6 +19,7 @@ DJIA analyzes your audio library to extract features, classify mood, detect stru
 - Model-free stem-proxy features (sub/bass weight, kick/perc/hat split, vocal presence) — no Demucs required
 - Multi-block clustering (timbre, low end, Essentia mood/voice, rhythm) to group similar tracks into crates
 - DJ playlist generation with optimal transitions
+- Anchored playlists: fix a few tracks and fill the rest from the whole library by maximizing adjacent similarity
 - Element-onset detection (where new sound elements enter) with derived mix points
 - Diagnostic plots (waveform, beat grid, novelty, chromagram, spectrogram, energy, mood radar,
   structure bars), dual-labeled with beat count + bar number

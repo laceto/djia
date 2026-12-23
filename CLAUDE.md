@@ -51,6 +51,7 @@ src/
   features/     schema.py — the Track dataclass, THE data contract
   database/     SQLite schema + store (TrackStore)
   matching/     cosine similarity + multi-block clustering (timbre/low-end/Essentia mood/voice/rhythm)
+                + anchored_playlist.py (full-library similarity matrix, fixed-anchor playlist search)
   traktor/      NML exporter with hot cues
   djuced/       hot-cue exporter writing directly into DJUCED.db (Hercules)
   ingestion/    scanner + loader (librosa, 22,050 Hz mono)

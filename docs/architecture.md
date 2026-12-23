@@ -161,6 +161,8 @@ them consistent.
   timbre / low-end / Essentia mood / voice / rhythm, cut by k-means (default), agglomerative or HDBSCAN
   (`cluster_library` / `embed_library` / `cluster_stability` / `describe_clusters`); powers the
   `cluster-library` CLI. Blocks missing from a DB are skipped.
+- `matching/anchored_playlist.py` — full-library similarity matrix (base + bassline + Essentia blocks, key and
+  Essentia-BPM penalties, disk-cached) and the anchored playlist search; powers the `anchored-playlist` CLI.
 - `traktor/exporter.py` — writes Traktor NML with BPM, key, and auto hot cues.
 - `djuced/exporter.py` — writes `DJIA …`-prefixed hot cues directly into DJUCED's own
   `DJUCED.db` (Hercules controllers), matched by fuzzy filename. Dry-run by default,

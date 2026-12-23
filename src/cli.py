@@ -551,6 +551,52 @@ def cmd_dj_set(args):
     return 0
 
 
+def cmd_anchored_playlist(args):
+    """Build a playlist that keeps the given anchor tracks and fills the rest from the library."""
+    print_section("Anchored Playlist")
+
+    from .matching.anchored_playlist import build_anchored_playlist
+
+    db_path = args.db or "db/djia.db"
+    try:
+        result = build_anchored_playlist(
+            db_path,
+            anchors=args.anchors,
+            n_tracks=args.n_tracks,
+            keep_anchor_order=not args.free_order,
+            min_link=args.min_link,
+            max_bpm_step=args.max_bpm_step,
+            exclude=args.exclude or [],
+            pool_size=args.pool_size,
+            use_cache=not args.no_cache,
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"Error: {exc}")
+        return 1
+
+    print(f"Similarity blocks: {', '.join(result['blocks'])}")
+    print(f"{'#':>3}  {'ID':>5}  {'Link':>5}  {'BPM':>6}  {'Key':>4}  Track")
+    anchor_pos = set(result["anchor_positions"])
+    for k, (tid, label) in enumerate(zip(result["ids"], result["labels"])):
+        link = "" if k == 0 else f"{result['links'][k - 1]:.2f}"
+        bpm = "" if result["bpm"][k] is None else f"{result['bpm'][k]:.1f}"
+        flag = "*" if k in anchor_pos else " "
+        weak = "!" if k > 0 and (k - 1) in result["weak_links"] else " "
+        print(f"{k + 1:>3}{flag} {tid:>5}  {link:>5}{weak} {bpm:>6}  {result['keys'][k] or '':>4}  {label[:60]}")
+    print(f"\nTotal {result['total']:.2f}, mean link {result['mean_link']:.3f}, "
+          f"{len(result['weak_links'])} weak link(s)  (* anchor, ! breaks --min-link/--max-bpm-step)")
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as fh:
+            fh.write("track_id,position,link_from_previous,bpm,key,name,is_anchor\n")
+            for k, tid in enumerate(result["ids"]):
+                link = "" if k == 0 else f"{result['links'][k - 1]:.4f}"
+                name = result["labels"][k].replace('"', "'")
+                bpm = "" if result["bpm"][k] is None else f"{result['bpm'][k]:.2f}"
+                fh.write(f'{tid},{k + 1},{link},{bpm},{result["keys"][k] or ""},"{name}",{int(k in anchor_pos)}\n')
+        print(f"Wrote {args.output}")
+    return 0
+
+
 def cmd_cluster_library(args):
     """Group tracks into clusters (crates) from the multi-block feature embedding."""
     print_section("Track Clustering")
@@ -636,6 +682,7 @@ Examples:
   python -m src.cli find-similar 1 --top-k 5   # Find tracks similar to ID 1
   python -m src.cli generate-playlist 1 10 5   # Create 5-track playlist from 1→10
   python -m src.cli cluster-library --n-clusters 8   # Group similar tracks into 8 clusters
+  python -m src.cli anchored-playlist 878 1080 1120 -n 20 --min-link 0.2   # Keep 3 anchors, fill to 20
   python -m src.cli export-traktor out.nml     # Export to Traktor
   python -m src.cli spectrogram 1              # Save spectrogram .npy for track ID 1
         '''
@@ -729,6 +776,26 @@ Examples:
     djset_parser.add_argument('--out', default=None,
                               help='Excel output path (default: results/<profile>_set.xlsx)')
     djset_parser.set_defaults(func=cmd_dj_set)
+
+    # Anchored playlist command
+    anchored_parser = subparsers.add_parser(
+        'anchored-playlist',
+        help='Build an optimized playlist around fixed anchor tracks from the whole library')
+    anchored_parser.add_argument('anchors', type=int, nargs='+', help='Anchor track IDs (kept in this order)')
+    anchored_parser.add_argument('-n', '--n-tracks', type=int, default=20, help='Playlist length (default: 20)')
+    anchored_parser.add_argument('--free-order', action='store_true',
+                                 help='Let the optimizer choose the order of the anchors')
+    anchored_parser.add_argument('--min-link', type=float, default=0.0,
+                                 help='Avoid links with similarity below this (soft constraint)')
+    anchored_parser.add_argument('--max-bpm-step', type=float, default=None,
+                                 help='Avoid BPM jumps larger than this between neighbours (soft constraint)')
+    anchored_parser.add_argument('--exclude', type=int, nargs='*', help='Track IDs never to use as fillers')
+    anchored_parser.add_argument('--pool-size', type=int, default=80,
+                                 help='Candidate neighbours kept per anchor (default: 80)')
+    anchored_parser.add_argument('--no-cache', action='store_true', help='Do not read/write db/similarity_cache.npz')
+    anchored_parser.add_argument('--output', help='Also write the playlist to this CSV')
+    anchored_parser.add_argument('--db', help='Database path (default: db/djia.db)')
+    anchored_parser.set_defaults(func=cmd_anchored_playlist)
 
     # Cluster library command
     cluster_parser = subparsers.add_parser(
