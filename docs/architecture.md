@@ -157,8 +157,10 @@ them consistent.
   comes back, for any `workers` value. This invariant must not be violated by future changes: a worker
   process must never open its own connection to `db/djia.db`.
 - `matching/similarity.py` — cosine similarity over feature vectors, filterable by BPM/key/mood.
-- `matching/clustering.py` — hierarchical (agglomerative) clustering of the library over the same
-  normalized vectors (`cluster_library` / `describe_clusters`); powers the `cluster-library` CLI.
+- `matching/clustering.py` — multi-block clustering: per-block standardize + PCA + weight over
+  timbre / low-end / Essentia mood / voice / rhythm, cut by k-means (default), agglomerative or HDBSCAN
+  (`cluster_library` / `embed_library` / `cluster_stability` / `describe_clusters`); powers the
+  `cluster-library` CLI. Blocks missing from a DB are skipped.
 - `traktor/exporter.py` — writes Traktor NML with BPM, key, and auto hot cues.
 - `djuced/exporter.py` — writes `DJIA …`-prefixed hot cues directly into DJUCED's own
   `DJUCED.db` (Hercules controllers), matched by fuzzy filename. Dry-run by default,

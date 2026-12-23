@@ -51,11 +51,13 @@ python -m src.cli generate-setlist [--tracks 28] [--output results/setlist_5phas
 #   --skip-mix-sheets: skip the audio loads (fast; transitions lose the deck timings)
 #   mix points are cached in results/mix_points_cache.json — first run is slow, reruns instant
 
-# cluster-library — group similar tracks via hierarchical (agglomerative) clustering
-python -m src.cli cluster-library [--n-clusters N | --distance-threshold D] [--db PATH]
-#   cuts the dendrogram into N clusters, or wherever cosine distance exceeds D
-#   (default 0.25 when neither flag is given); prints a labeled per-cluster summary
-#   (size, BPM mean/spread, modal key, dominant mood, mean sub_ratio/vocal_presence)
+# cluster-library — group tracks into crates from the multi-block feature embedding
+python -m src.cli cluster-library [--n-clusters N | --distance-threshold D] [--algorithm kmeans|agglomerative|hdbscan]
+                                  [--min-cluster-size M] [--stability] [--db PATH]
+#   default: k-means, k about sqrt(n)/3 (max 12). --distance-threshold selects agglomerative (cosine
+#   distance); hdbscan marks unclustered tracks as cluster 0. --stability adds a resampling ARI score.
+#   Prints the blocks used, then a per-cluster table (size, BPM, modal key, sub, vocal and — when
+#   essentia_* tables are populated — happy/relaxed/aggressive/approachability means)
 
 # bassline — score bassline types for tracks already in the DB (no full re-analysis)
 python -m src.cli bassline [--track-id ID [ID ...]] [--only-missing] [--workers N] [--db PATH]
@@ -188,6 +190,20 @@ python import_essentia_moods.py essentia.csv [--db db/djia.db]
 Validated against Essentia's web demo on 15 tracks: mean abs. difference 0.004–0.028 per target, correlation
 ≥0.94 where the target varies. Under `wsl -- bash`, run long jobs via the shell's own background mode (a `nohup … &`
 inside a one-shot `wsl` call dies when the call returns).
+
+### score_essentia_voice_rhythm.py + import_essentia_voice_rhythm.py — voice, beats, onsets
+
+Same two-step pattern as the moods (score in WSL, import on Windows). Adds Essentia's voice/instrumental and
+gender heads plus beat tracking and onset detection into `essentia_voice` and `essentia_rhythm`.
+Needs two extra models in `~/essentia-models` (`classification-heads/voice_instrumental/voice_instrumental-discogs-effnet-1`
+and `classification-heads/gender/gender-discogs-effnet-1`, each `.pb` + `.json`).
+
+```bash
+# inside WSL — multiprocess (default 8 workers), resumable, ~32 tracks/min with 12 workers
+~/essentia-env/bin/python score_essentia_voice_rhythm.py TRACKS.tsv vr.csv [--workers 12] [--ids ID ...]
+# on Windows, repo root — idempotent upsert; beats/onsets stored as float32 BLOBs
+python import_essentia_voice_rhythm.py vr.csv [--db db/djia.db]
+```
 
 ## Tests / lint
 

@@ -17,7 +17,7 @@ DJIA analyzes your audio library to extract features, classify mood, detect stru
 - Track structure detection (drops, breakdowns, transitions)
 - Smart transition scoring based on BPM, key, mood, and energy
 - Model-free stem-proxy features (sub/bass weight, kick/perc/hat split, vocal presence) — no Demucs required
-- Hierarchical clustering to group similar tracks into crates
+- Multi-block clustering (timbre, low end, Essentia mood/voice, rhythm) to group similar tracks into crates
 - DJ playlist generation with optimal transitions
 - Element-onset detection (where new sound elements enter) with derived mix points
 - Diagnostic plots (waveform, beat grid, novelty, chromagram, spectrogram, energy, mood radar,
@@ -78,7 +78,7 @@ computed per track for the DB path without Demucs.
 - Smart playlist generation with optimization
 - Data-driven 5-phase setlist generation (warm-up→build→peak→breakdown→comeback) with
   per-transition mix sheets
-- Similarity search and hierarchical clustering over the shared feature vector
+- Similarity search over the shared feature vector, and multi-block clustering over all feature families
 
 **Modules:** `src/ai/transition_mapper.py`, `src/ai/playlist_generator.py`,
 `src/ai/setlist_generator.py`, `src/matching/similarity.py`, `src/matching/clustering.py`
@@ -257,13 +257,16 @@ python -m src.cli generate-playlist START_ID END_ID [STEPS] [OPTIONS]
 ```
 
 #### `cluster-library`
-Group similar tracks via hierarchical (agglomerative) clustering over the feature vector.
+Group tracks into crates from a multi-block embedding (timbre, low end, Essentia mood, voice, rhythm).
 
 ```bash
 python -m src.cli cluster-library [OPTIONS]
   --db PATH                  Database path (default: db/djia.db)
-  --n-clusters N             Cut the tree into exactly N clusters
-  --distance-threshold D     Cut at cosine distance D (default 0.25 when neither flag given)
+  --n-clusters N             Number of clusters (default: about sqrt(n)/3, max 12)
+  --distance-threshold D     Cut an agglomerative tree at cosine distance D
+  --algorithm A              kmeans (default) | agglomerative | hdbscan
+  --min-cluster-size M       HDBSCAN minimum cluster size
+  --stability                Also report resampling stability (adjusted Rand index)
   # --n-clusters and --distance-threshold are mutually exclusive
 ```
 

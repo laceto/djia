@@ -90,11 +90,26 @@ Public entry points for programmatic use. Import the package from the repo root.
   stem-proxy features (`sub_ratio`, `bass_ratio`, `kick_rate`, `perc_rate`, `hat_rate`,
   `vocal_presence`), so similarity is sensitive to low-end weight, the kick/perc/hat split, and
   vocal presence.
-- **`clustering.cluster_library(db_path, method="average", n_clusters=None, distance_threshold=None) -> {track_id: label}`**
-  — hierarchical (agglomerative) clustering over cosine distance of the same normalized vectors; cut
-  the dendrogram by `n_clusters` or `distance_threshold` (defaults to 0.25 when neither is given).
+- **`clustering.cluster_library(db_path, method="average", n_clusters=None, distance_threshold=None, algorithm=None, min_cluster_size=None, blocks=None, weights=None) -> {track_id: label}`**
+  — multi-block clustering. Each track is embedded from five feature blocks — `timbre`, `lowend`
+  (both from `features`), `mood` (Essentia, from `essentia_mood`), `voice` (`essentia_voice` +
+  `vocal_presence`), `rhythm` (`essentia_rhythm`, tempo folded into one octave; falls back to
+  `features.bpm`). Each block is standardized, PCA-reduced to 90% variance, rescaled to unit total
+  variance and multiplied by `weights[block]` (default 1.0), so a block with many correlated columns
+  doesn't outvote a small one. Missing or mostly-empty blocks are skipped, so old DBs still cluster.
+  Key is not used (it describes mixing compatibility, not sound). Cut with `algorithm`: `kmeans`
+  (default, most stable on this library — resampling ARI ~0.7 at k=6, ~0.5 at the default k=12; k = `n_clusters` or about sqrt(n)/3 capped at 12),
+  `agglomerative` (average linkage over cosine distance, chosen automatically when
+  `distance_threshold` is given) or `hdbscan` (label `0` = unclustered). Labels are 1-based. The
+  library is a continuum — HDBSCAN returns one giant cluster, silhouette is ~0.07-0.1 for every method — so
+  read clusters as crates, not natural species.
+  `embed_library(db_path, blocks, weights) -> (ids, embedding, used_blocks)` exposes the embedding.
+  `cluster_stability(db_path, n_rounds=10, fraction=0.8, **cut_kwargs)` re-clusters random subsets and
+  returns the mean/std adjusted Rand index vs the full clustering.
   `describe_clusters(labels, db_path)` summarizes each cluster (size, BPM mean/spread, modal Camelot
-  key, dominant mood, mean `sub_ratio`/`vocal_presence`, example titles).
+  key, dominant rule-based mood, mean `sub_ratio`/`vocal_presence`, example titles, plus Essentia
+  `happy_mean`/`relaxed_mean`/`aggressive_mean`/`approachability_mean`/`voice_prob_mean`/`essentia_bpm_mean`
+  when those tables are populated, else `None`).
 
 ## AI layer (`src/ai/`)
 

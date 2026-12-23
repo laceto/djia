@@ -552,21 +552,27 @@ def cmd_dj_set(args):
 
 
 def cmd_cluster_library(args):
-    """Group similar tracks via hierarchical clustering over the feature vector."""
+    """Group tracks into clusters (crates) from the multi-block feature embedding."""
     print_section("Track Clustering")
 
-    from .matching.clustering import cluster_library, describe_clusters
+    from .matching.clustering import cluster_library, cluster_stability, describe_clusters, embed_library
 
     db_path = args.db or "db/djia.db"
 
     try:
-        labels = cluster_library(
-            db_path=db_path,
+        cut = dict(
             n_clusters=args.n_clusters,
             distance_threshold=args.distance_threshold,
+            algorithm=args.algorithm,
+            min_cluster_size=args.min_cluster_size,
         )
+        labels = cluster_library(db_path=db_path, **cut)
+        _, _, used = embed_library(db_path)
     except FileNotFoundError:
         print(f"Database not found: {db_path}")
+        return 1
+    except ValueError as exc:
+        print(f"Error: {exc}")
         return 1
 
     if not labels:
@@ -574,26 +580,45 @@ def cmd_cluster_library(args):
         return 1
 
     summaries = describe_clusters(labels, db_path=db_path)
-    print(f"{len(labels)} tracks grouped into {len(summaries)} cluster(s)\n")
+    n_real = len([s for s in summaries if s['cluster'] != 0])
+    print(f"{len(labels)} tracks grouped into {n_real} cluster(s) "
+          f"from blocks: {', '.join(f'{b}({d})' for b, d in used.items())}")
+    noise = [s for s in summaries if s['cluster'] == 0]
+    if noise:
+        print(f"Cluster 0 = {noise[0]['size']} unclustered tracks (HDBSCAN noise)")
+    print()
 
-    headers = ['Cluster', 'Size', 'BPM', 'Key', 'Mood', 'Sub', 'Vocal', 'Examples']
+    def fmt(value, spec):
+        return format(value, spec) if value is not None else 'N/A'
+
+    have_essentia = any(s['happy_mean'] is not None for s in summaries)
+    headers = ['Cluster', 'Size', 'BPM', 'Key', 'Sub', 'Vocal']
+    if have_essentia:
+        headers += ['Happy', 'Relax', 'Aggr', 'Appr']
+    headers.append('Examples')
     rows = []
     for s in summaries:
-        bpm = (
-            f"{s['bpm_mean']:.0f}±{s['bpm_std']:.0f}"
-            if s['bpm_mean'] is not None else 'N/A'
-        )
-        rows.append([
+        # Essentia's tempo is more reliable than ours when it has been imported
+        bpm_mean = s['essentia_bpm_mean'] if s['essentia_bpm_mean'] is not None else s['bpm_mean']
+        row = [
             s['cluster'],
             s['size'],
-            bpm,
+            fmt(bpm_mean, '.0f'),
             s['camelot_key'] or 'N/A',
-            s['dominant_mood'] or 'N/A',
-            f"{s['sub_ratio_mean']:.2f}" if s['sub_ratio_mean'] is not None else 'N/A',
-            f"{s['vocal_presence_mean']:.2f}" if s['vocal_presence_mean'] is not None else 'N/A',
-            ', '.join(str(e)[:18] for e in s['examples']),
-        ])
+            fmt(s['sub_ratio_mean'], '.2f'),
+            fmt(s['vocal_presence_mean'], '.2f'),
+        ]
+        if have_essentia:
+            row += [fmt(s['happy_mean'], '.2f'), fmt(s['relaxed_mean'], '.2f'),
+                    fmt(s['aggressive_mean'], '.2f'), fmt(s['approachability_mean'], '.2f')]
+        row.append(', '.join(str(e)[:18] for e in s['examples']))
+        rows.append(row)
     print(tabulate(rows, headers=headers, tablefmt='grid'))
+
+    if args.stability:
+        stab =cluster_stability(db_path=db_path, **{k: v for k, v in cut.items() if v is not None})
+        print(f"\nStability over 80% resamples: ARI {stab['mean_ari']:.2f} ± {stab['std_ari']:.2f} "
+              "(1 = identical groupings)")
     return 0
 
 
@@ -707,14 +732,20 @@ Examples:
 
     # Cluster library command
     cluster_parser = subparsers.add_parser(
-        'cluster-library', help='Group similar tracks via hierarchical clustering')
+        'cluster-library', help='Group tracks into clusters from the multi-block feature embedding')
     cluster_parser.add_argument('--db', help='Database path (default: db/djia.db)')
     cluster_group = cluster_parser.add_mutually_exclusive_group()
     cluster_group.add_argument('--n-clusters', type=int, default=None,
-                               help='Cut the tree into exactly N clusters')
+                               help='Number of clusters (default: about sqrt(n)/3, max 12)')
     cluster_group.add_argument('--distance-threshold', type=float, default=None,
-                               help='Cut the tree at this cosine-distance level '
-                                    '(default when neither flag is given: 0.25)')
+                               help='Cut an agglomerative tree at this cosine-distance level')
+    cluster_parser.add_argument('--algorithm', choices=['kmeans', 'agglomerative', 'hdbscan'],
+                                default=None,
+                                help='kmeans (default; most stable), agglomerative, or hdbscan')
+    cluster_parser.add_argument('--min-cluster-size', type=int, default=None,
+                                help='HDBSCAN minimum cluster size')
+    cluster_parser.add_argument('--stability', action='store_true',
+                                help='Also report resampling stability (adjusted Rand index)')
     cluster_parser.set_defaults(func=cmd_cluster_library)
 
     # Export Traktor command
