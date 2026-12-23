@@ -89,8 +89,9 @@ Default DB: `db/djia.db`. Foreign keys ON; `ON DELETE CASCADE` from `tracks`.
   `debugging-rules.md`.
 - **`mood`** — `track_id` UNIQUE FK + 6 mood dimensions: `dark`, `hypnotic`, `euphoric`,
   `aggressive`, `industrial`, `minimal`.
-- **`essentia_mood`** — `track_id` PK/FK + 7 real Essentia model outputs (0..1, averaged over the
-  track): `danceability`, `happy`, `sad`, `relaxed`, `aggressive`, `engagement`, `approachability`;
+- **`essentia_mood`** — `track_id` PK/FK + 7 real Essentia model outputs (averaged over the
+  track; classifier heads 0..1, but the regression heads `engagement`/`approachability` are unclipped and
+  range about -0.07..1.06 in this library): `danceability`, `happy`, `sad`, `relaxed`, `aggressive`, `engagement`, `approachability`;
   `model` (`discogs-effnet-bs64-1`). Separate from the rule-based `mood` table. Produced by
   `score_essentia_moods.py` (run in WSL/Linux — essentia-tensorflow has no Windows build) and loaded
   with `import_essentia_moods.py` (idempotent upsert). `danceability`/`engagement` saturate near 1.0 on

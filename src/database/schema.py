@@ -100,8 +100,10 @@ CREATE TABLE IF NOT EXISTS mood (
 
 -- Essentia mood table: pretrained Essentia Discogs-EffNet heads, scored by
 -- score_essentia_moods.py (WSL) and loaded by import_essentia_moods.py.
--- All values are 0..1 model outputs averaged over the track. Danceability and
--- engagement saturate near 1.0 on techno/house. Separate from `mood` (rule-based).
+-- Model outputs averaged over the track: the five classifier heads are 0..1, the two
+-- regression heads (engagement, approachability) are NOT clipped and can fall slightly
+-- outside it (seen: -0.07..1.06). Danceability/engagement sit near 1.0 on techno/house.
+-- Separate from `mood` (rule-based).
 CREATE TABLE IF NOT EXISTS essentia_mood (
     track_id INTEGER PRIMARY KEY,
     danceability REAL,
