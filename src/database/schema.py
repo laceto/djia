@@ -118,6 +118,34 @@ CREATE TABLE IF NOT EXISTS essentia_mood (
     FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
 );
 
+-- Essentia voice table: Discogs-EffNet voice/instrumental and gender heads, scored by
+-- score_essentia_voice_rhythm.py (WSL) and loaded by import_essentia_voice_rhythm.py.
+-- voice_prob is P(voice), so instrumental = 1 - voice_prob. female_prob is P(female) and is only
+-- meaningful when voice_prob is high.
+CREATE TABLE IF NOT EXISTS essentia_voice (
+    track_id INTEGER PRIMARY KEY,
+    voice_prob REAL,
+    female_prob REAL,
+    model TEXT NOT NULL DEFAULT 'discogs-effnet-bs64-1',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
+);
+
+-- Essentia rhythm table: RhythmExtractor2013 (multifeature) beats and OnsetRate onsets at 44.1 kHz.
+-- beats and onsets are little-endian float32 BLOBs of times in seconds, decode with
+-- numpy.frombuffer(blob, dtype='<f4'). beat_confidence above about 1.5 is a reliable beat track.
+CREATE TABLE IF NOT EXISTS essentia_rhythm (
+    track_id INTEGER PRIMARY KEY,
+    bpm REAL,
+    beat_confidence REAL,
+    n_beats INTEGER,
+    onset_rate REAL,
+    beats BLOB,
+    onsets BLOB,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
+);
+
 -- Segments table: track structure segments
 -- method: how the segments were derived — 'spectral' (novelty detection)
 -- or 'phrase<N>' (fixed N-bar phrase grid, e.g. 'phrase16')

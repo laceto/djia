@@ -96,6 +96,14 @@ Default DB: `db/djia.db`. Foreign keys ON; `ON DELETE CASCADE` from `tracks`.
   `score_essentia_moods.py` (run in WSL/Linux — essentia-tensorflow has no Windows build) and loaded
   with `import_essentia_moods.py` (idempotent upsert). `danceability`/`engagement` saturate near 1.0 on
   techno/house and `sad` barely varies, so `happy`/`relaxed`/`aggressive`/`approachability` carry the signal.
+- **`essentia_voice`** — `track_id` PK/FK, `voice_prob` = P(voice) (instrumental = 1 − voice_prob),
+  `female_prob` = P(female) — only meaningful when `voice_prob` is high. Essentia Discogs-EffNet
+  voice/instrumental and gender heads.
+- **`essentia_rhythm`** — `track_id` PK/FK, `bpm`, `beat_confidence` (> ~1.5 = reliable beat track),
+  `n_beats`, `onset_rate` (onsets/s), and `beats` / `onsets` as little-endian float32 BLOBs of times in
+  seconds (`numpy.frombuffer(blob, dtype="<f4")`). Essentia `RhythmExtractor2013` (multifeature) + `OnsetRate`
+  at 44.1 kHz. Independent of the `features.bpm` from our own DSP — the two can disagree (see
+  `docs/scripts-reference.md`).
 - **`segments`** — `track_id` FK, `segment_type`, `start_time`, `end_time`, `confidence`,
   `method` (`'spectral'` = the detected drop/breakdown structure from `analyze_structure`, now driven
   by low-band kick+bass energy with the orchestrator's preset, default `minimal` — the column name is
