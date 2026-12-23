@@ -48,6 +48,7 @@ src/
                 spectrogram, energy, mood radar, structure bars), backs the `plot` CLI command
   ai/           stem_separator, classifier, segmentation, processor, transition_mapper,
                 playlist_generator, setlist_generator, track_tuner_* (optional LangGraph agent)
+  tagging/      Streamlit app for manual track tags → `track_tags` table (see docs/scripts-reference.md)
   features/     schema.py — the Track dataclass, THE data contract
   database/     SQLite schema + store (TrackStore)
   matching/     cosine similarity + multi-block clustering (timbre/low-end/Essentia mood/voice/rhythm)

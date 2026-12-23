@@ -216,6 +216,18 @@ and `classification-heads/gender/gender-discogs-effnet-1`, each `.pb` + `.json`)
 python import_essentia_voice_rhythm.py vr.csv [--db db/djia.db]
 ```
 
+## Tagging app (`src/tagging/`)
+
+```bash
+pip install -e ".[dashboard]"
+python -m streamlit run src/tagging/app.py     # from repo root
+```
+
+Listen to each track, see its Essentia values and Beatport row, and set genre, texture, energy,
+role and context (values and meanings in `src/tagging/vocab.py`). Every click is saved to the
+`track_tags` table in `db/djia.db`. The sidebar exports the tags to CSV. Override the inputs with
+`DJIA_DB` and `DJIA_BEATPORT_XLSX` (default: `../youtube/data/beatport/beatport_combined.xlsx`).
+
 ## Tests / lint
 
 See `testing-rules.md`:

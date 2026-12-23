@@ -146,6 +146,19 @@ CREATE TABLE IF NOT EXISTS essentia_rhythm (
     FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
 );
 
+-- Track tags table: manual DJ tags entered in the tagging app (src/tagging/). Hand-made data that
+-- no script can regenerate. texture and role hold several values joined with '|'.
+CREATE TABLE IF NOT EXISTS track_tags (
+    track_id INTEGER PRIMARY KEY,
+    genre TEXT,
+    texture TEXT,
+    energy TEXT,
+    role TEXT,
+    context TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
+);
+
 -- Segments table: track structure segments
 -- method: how the segments were derived — 'spectral' (novelty detection)
 -- or 'phrase<N>' (fixed N-bar phrase grid, e.g. 'phrase16')
