@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS essentia_rhythm (
 );
 
 -- Track tags table: manual DJ tags entered in the tagging app (src/tagging/). Hand-made data that
--- no script can regenerate. texture and role hold several values joined with '|'.
+-- no script can regenerate. texture, bass and role hold several values joined with '|'.
 CREATE TABLE IF NOT EXISTS track_tags (
     track_id INTEGER PRIMARY KEY,
     genre TEXT,
@@ -155,7 +155,38 @@ CREATE TABLE IF NOT EXISTS track_tags (
     energy TEXT,
     role TEXT,
     context TEXT,
+    bass TEXT,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
+);
+
+-- Essentia override table: values the user corrected in the tagging app (src/tagging/). The
+-- essentia_* tables keep the model output, so re-importing scores never wipes a correction.
+CREATE TABLE IF NOT EXISTS essentia_override (
+    track_id INTEGER NOT NULL,
+    field TEXT NOT NULL,
+    value REAL NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (track_id, field),
+    FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
+);
+
+-- Track comments table: free text written in the tagging app (src/tagging/).
+CREATE TABLE IF NOT EXISTS track_comments (
+    track_id INTEGER PRIMARY KEY,
+    comment TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
+);
+
+-- Name override table: artist or title corrected in the tagging app (src/tagging/). The tracks
+-- table and the audio file keep the original names.
+CREATE TABLE IF NOT EXISTS name_override (
+    track_id INTEGER NOT NULL,
+    field TEXT NOT NULL,
+    value TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (track_id, field),
     FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
 );
 
@@ -219,6 +250,7 @@ def init_db(db_path: str = "db/djia.db") -> sqlite3.Connection:
 
         # Lightweight migrations: add columns that older DBs are missing.
         # SQLite has no ADD COLUMN IF NOT EXISTS, so check pragma first.
+        _add_missing_columns(conn, "track_tags", {"bass": "TEXT"})
         _add_missing_columns(conn, "features", {
             "key": "TEXT",
             "camelot_key": "TEXT",

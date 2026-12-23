@@ -12,7 +12,7 @@ import streamlit as st
 
 from src.database.schema import init_db
 from src.tagging import data
-from src.tagging.vocab import FIELDS
+from src.tagging.vocab import ADJUSTABLE, FIELDS, MOODS, NAME_FIELDS
 
 DB_PATH = os.getenv("DJIA_DB", str(data.ROOT / "db" / "djia.db"))
 BEATPORT_PATH = os.getenv(
@@ -42,13 +42,51 @@ def autosave(track_id: int) -> None:
     data.save_tags(DB_PATH, track_id, tags)
 
 
+def save_comment(track_id: int) -> None:
+    data.save_comment(DB_PATH, track_id, st.session_state[f"{track_id}:comment"])
+
+
+def rename(track: dict, field: str) -> None:
+    """Widget callback. A blank box or the original name removes the correction."""
+    key = f"{track['id']}:name:{field}"
+    text = st.session_state[key].strip()
+    original = track[f"original_{field}"]
+    data.save_name(DB_PATH, track["id"], field, None if text == original else text)
+    st.session_state[key] = text or original
+
+
+def reset_names(track: dict) -> None:
+    for field in NAME_FIELDS:
+        data.save_name(DB_PATH, track["id"], field, None)
+        st.session_state[f"{track['id']}:name:{field}"] = track[f"original_{field}"]
+
+
+def show_rename(track: dict, mine: dict) -> None:
+    with st.expander("Fix artist or title"):
+        for field in NAME_FIELDS:
+            key = f"{track['id']}:name:{field}"
+            if key not in st.session_state:
+                st.session_state[key] = track[field]
+            label = field.title()
+            if field in mine:
+                label += f" ✎ (original: {track[f'original_{field}'] or 'empty'})"
+            st.text_input(label, key=key, on_change=rename, args=(track, field))
+        st.caption("Saved when you press Enter or click outside the box.")
+        st.button("Restore original names", disabled=not mine, on_click=reset_names,
+                  args=(track,))
+
+
 def save_clicked(track_id: int) -> None:
     """Save button callback: save, then confirm from what the database now holds."""
     autosave(track_id)
+    save_comment(track_id)
     saved = data.load_tags(DB_PATH).get(track_id, {})
     missing = [f.name for f in FIELDS if not saved.get(f.name)]
-    if not saved:
-        message = ("warning", "No tags selected, so nothing is saved for this track.")
+    commented = track_id in data.load_comments(DB_PATH)
+    if not saved and commented:
+        message = ("success", "Comment saved. No tags selected yet.")
+    elif not saved:
+        message = ("warning", "No tags or comment, so nothing is saved for this track.")
     elif missing:
         message = ("success", f"Tags saved. Still to fill: {', '.join(missing)}.")
     else:
@@ -60,30 +98,65 @@ def go_to(track_id: int) -> None:
     st.session_state.track_id = track_id
 
 
-def show_essentia(track: dict) -> None:
-    st.subheader("Essentia")
-    moods = ("danceability", "happy", "sad", "relaxed", "aggressive",
-             "engagement", "approachability")
-    for name in moods:
-        value = track[name]
-        if value is None:
-            st.caption(f"{name}: not scored")
-        else:
-            # The two regression heads can fall slightly outside 0..1.
-            st.progress(min(max(value, 0.0), 1.0), text=f"{name}  {value:.2f}")
+def widget_value(name: str, value: float) -> float:
+    """A stored or model value as the widget holds it: inside its range, rounded."""
+    low, high = ADJUSTABLE[name]
+    return round(float(min(max(value, low), high)), 2)
 
-    cols = st.columns(3)
-    bpm, confidence, onsets = (track[k] for k in ("essentia_bpm", "beat_confidence", "onset_rate"))
-    cols[0].metric("BPM", "—" if bpm is None else f"{bpm:.1f}")
-    cols[1].metric("Beat confidence", "—" if confidence is None else f"{confidence:.2f}",
-                   help="Above about 1.5 is a reliable beat track")
-    cols[2].metric("Onsets / s", "—" if onsets is None else f"{onsets:.1f}")
-    voice, female = track["voice_prob"], track["female_prob"]
-    cols = st.columns(3)
-    cols[0].metric("Voice", "—" if voice is None else f"{voice:.0%}")
+
+def adjusted(track_id: int, name: str, model: float) -> None:
+    """Widget callback. Setting a value back to the model's removes the correction."""
+    value = st.session_state[f"{track_id}:essentia:{name}"]
+    if value is None:
+        value = model
+    back = round(float(value), 2) == widget_value(name, model)
+    data.save_override(DB_PATH, track_id, name, None if back else round(float(value), 2))
+
+
+def reset_essentia(track: dict) -> None:
+    for name in ADJUSTABLE:
+        if track[name] is not None:
+            data.save_override(DB_PATH, track["id"], name, None)
+            st.session_state[f"{track['id']}:essentia:{name}"] = widget_value(name, track[name])
+
+
+def essentia_input(container, track: dict, mine: dict, name: str, label: str) -> None:
+    """Slider (0..1 values) or number field for one Essentia value."""
+    model = track[name]
+    if model is None:
+        container.caption(f"{label}: not scored")
+        return
+    key = f"{track['id']}:essentia:{name}"
+    if key not in st.session_state:
+        st.session_state[key] = widget_value(name, mine.get(name, model))
+    if name in mine:
+        label = f"{label} ✎ (model {model:.2f})"
+    low, high = ADJUSTABLE[name]
+    widget = container.slider if high == 1.0 else container.number_input
+    widget(label, low, high, step=0.01 if high == 1.0 else 0.1, key=key,
+           on_change=adjusted, args=(track["id"], name, model))
+
+
+def show_essentia(track: dict, mine: dict) -> None:
+    st.subheader("Essentia")
+    st.caption("Change any value to correct the model. ✎ marks your corrections.")
+    for name in MOODS:
+        essentia_input(st, track, mine, name, name)
+
+    cols = st.columns(2)
+    essentia_input(cols[0], track, mine, "essentia_bpm", "BPM")
+    essentia_input(cols[1], track, mine, "onset_rate", "Onsets / s")
+    essentia_input(st, track, mine, "voice_prob", "voice")
     # Gender is only meaningful when there is a voice.
-    if voice is not None and female is not None and voice >= 0.5:
-        cols[1].metric("Female voice", f"{female:.0%}")
+    voice = mine.get("voice_prob", track["voice_prob"])
+    if voice is not None and voice >= 0.5:
+        essentia_input(st, track, mine, "female_prob", "female voice")
+
+    confidence = track["beat_confidence"]
+    st.metric("Beat confidence", "—" if confidence is None else f"{confidence:.2f}",
+              help="Above about 1.5 is a reliable beat track")
+    st.button("Reset to model values", disabled=not mine, on_click=reset_essentia,
+              args=(track,))
 
 
 def show_beatport(track: dict) -> None:
@@ -115,9 +188,20 @@ def show_beatport(track: dict) -> None:
     ))
 
 
-def show_tags(track_id: int, current: dict) -> None:
+def bass_hint(track: dict) -> str:
+    """The analyzer's bassline scores, strongest first, as a hint for the Bass tag."""
+    scores = {o: track[f"bassline_{o.lower().replace(' ', '_')}"]
+              for f in FIELDS if f.name == "bass" for o in f.options}
+    ranked = sorted((s, o) for o, s in scores.items() if s is not None)[::-1]
+    return " · ".join(f"{o} {s:.2f}" for s, o in ranked)
+
+
+def show_tags(track: dict, current: dict) -> None:
+    track_id = track["id"]
     for field in FIELDS:
         st.markdown(f"**{field.label}** ({'one or more' if field.multi else 'pick one'})")
+        if field.name == "bass" and bass_hint(track):
+            st.caption(f"Analyzer scores (0 to 1): {bass_hint(track)}")
         if field.multi:
             for option, meaning in field.options.items():
                 st.checkbox(
@@ -125,6 +209,8 @@ def show_tags(track_id: int, current: dict) -> None:
                     key=f"{track_id}:{field.name}:{option}", help=meaning,
                     on_change=autosave, args=(track_id,),
                 )
+                if field.name == "bass":  # the hardest to tell apart, so always visible
+                    st.caption(meaning)
         else:
             options = list(field.options)
             value = current.get(field.name)
@@ -144,8 +230,13 @@ def main() -> None:
     )
     if not has_beatport:
         st.error(f"Beatport file not found: {BEATPORT_PATH}")
+    names = data.load_names(DB_PATH)
+    # Applied after sorting, so renaming never moves the open track in the list.
+    data.apply_names(tracks, names)
     by_id = {t["id"]: t for t in tracks}
     tags = data.load_tags(DB_PATH)
+    overrides = data.load_overrides(DB_PATH)
+    comments = data.load_comments(DB_PATH)
     done = {tid for tid, t in tags.items() if data.is_complete(t)}
 
     with st.sidebar:
@@ -175,14 +266,15 @@ def main() -> None:
                                   f"{by_id[i]['artist']} – {by_id[i]['title']}",
         )
         st.download_button(
-            "Export tags (CSV)",
-            data.export_frame(tracks, tags).to_csv(index=False).encode("utf-8-sig"),
-            file_name="track_tags.csv", mime="text/csv", disabled=not tags,
+            "Export my data (CSV)",
+            data.export_frame(tracks, tags, overrides, comments).to_csv(index=False).encode("utf-8-sig"),
+            file_name="track_tags.csv", mime="text/csv", disabled=not (tags or overrides or comments or names),
         )
 
     track = by_id[current]
     st.title(track["title"])
     st.header(track["artist"] or "Unknown artist")
+    show_rename(track, names.get(current, {}))
     if os.path.exists(track["path"]):
         st.audio(track["path"])
     else:
@@ -198,7 +290,12 @@ def main() -> None:
     with left:
         st.subheader("Tags")
         st.caption("Each selection is saved as you click. Save confirms what is stored.")
-        show_tags(current, tags.get(current, {}))
+        show_tags(track, tags.get(current, {}))
+        st.text_area(
+            "Comments", value=comments.get(current, ""), key=f"{current}:comment",
+            on_change=save_comment, args=(current,),
+            help="Saved when you click outside the box, press Ctrl+Enter or press Save tags",
+        )
         st.button("Save tags", type="primary", on_click=save_clicked, args=(current,))
         # Popped so the message goes away on the next interaction.
         message = st.session_state.pop("save_message", None)
@@ -206,7 +303,7 @@ def main() -> None:
             kind, text = message
             getattr(st, kind)(text)
     with right:
-        show_essentia(track)
+        show_essentia(track, overrides.get(current, {}))
         show_beatport(track)
 
 

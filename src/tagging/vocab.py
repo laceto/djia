@@ -1,4 +1,4 @@
-"""The tag vocabulary: five fields, their allowed values and what each value means."""
+"""The tag vocabulary and the Essentia values the user can correct."""
 
 from dataclasses import dataclass
 
@@ -27,6 +27,14 @@ FIELDS = (
         "Dub & Deep": "Long reverbs, echo, underwater atmosphere",
         "Acid": "303 synth lines, resonance, high frequencies that \"sizzle\"",
     }),
+    # Same five types as the bassline_* scores of src/dsp/bassline_engine.py.
+    TagField("bass", "Bass: the bassline underneath", True, {
+        "Rolling": "Busy, continuous line filling the gaps between kicks, like a gallop",
+        "Deep Sub": "Very low, round, clean: felt more than heard, almost gone on small speakers",
+        "Offbeat": "Hole right after the kick, then the bass on the \"and\": boom-wom, boom-wom",
+        "Staccato": "Short, clipped notes with real silence between them, dry and springy",
+        "Drone": "One long held tone or rumble, no rhythm you could clap",
+    }),
     TagField("energy", "Energy", False, {
         "E1_Aperitivo_Lounge": "Background listening, no pressure, soft groove",
         "E2_Warmup": "Gets feet moving and warms the floor without pushing",
@@ -48,3 +56,14 @@ FIELDS = (
                          "the flow",
     }),
 )
+
+# Essentia value -> (lowest, highest) the user can set. beat_confidence is left out: it rates
+# the beat tracker itself, so there is nothing to correct by ear.
+MOODS = ("danceability", "happy", "sad", "relaxed", "aggressive", "engagement",
+         "approachability")
+NAME_FIELDS = ("artist", "title")
+ADJUSTABLE = {
+    **{name: (0.0, 1.0) for name in (*MOODS, "voice_prob", "female_prob")},
+    "essentia_bpm": (40.0, 250.0),
+    "onset_rate": (0.0, 30.0),
+}

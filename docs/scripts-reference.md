@@ -225,7 +225,11 @@ python -m streamlit run src/tagging/app.py     # from repo root
 
 Listen to each track, see its Essentia values and Beatport row, and set genre, texture, energy,
 role and context (values and meanings in `src/tagging/vocab.py`). Every click is saved to the
-`track_tags` table in `db/djia.db`. The sidebar exports the tags to CSV. Override the inputs with
+`track_tags` table in `db/djia.db`. Essentia values can be corrected too: corrections go to
+`essentia_override` and the model scores in `essentia_*` stay untouched (clustering and other
+scripts still read the model scores). Free-text comments go to `track_comments`.
+Artist or title corrections go to `name_override` (the `tracks` table and the file are unchanged).
+The sidebar exports tags, corrections and comments to CSV. Override the inputs with
 `DJIA_DB` and `DJIA_BEATPORT_XLSX` (default: `../youtube/data/beatport/beatport_combined.xlsx`).
 
 ## Tests / lint

@@ -19,7 +19,8 @@ def add_track(db, name, artist=None, title=None):
     return TrackStore(db).insert_track(f"data/tracks/{name}", name, "mp3", 300.0, artist, title)
 
 
-FULL = {"genre": "Minimal", "texture": ["Acid", "Dub & Deep"], "energy": "E2_Warmup",
+FULL = {"genre": "Minimal", "texture": ["Acid", "Dub & Deep"],
+        "bass": ["Rolling"], "energy": "E2_Warmup",
         "role": ["Tool"], "context": "Ctx_Clubbing"}
 
 
@@ -69,3 +70,70 @@ def test_beatport_join_and_name_fallbacks(db, tmp_path):
     assert tracks["b.mp3"]["title"] == "b" and not tracks["b.mp3"]["beatport_verified"]
     assert tracks["b.mp3"]["beatport"]["artists"] == "Guess"
     assert tracks["c.mp3"]["beatport"] is None
+
+
+def test_override_is_saved_replaced_and_reset(db):
+    tid = add_track(db, "a.mp3")
+    data.save_override(db, tid, "happy", 0.2)
+    data.save_override(db, tid, "happy", 0.7)
+    assert data.load_overrides(db) == {tid: {"happy": 0.7}}
+    data.save_override(db, tid, "happy", None)
+    assert data.load_overrides(db) == {}
+
+
+@pytest.mark.parametrize("field, value", [("beat_confidence", 1.0), ("happy", 1.5)])
+def test_invalid_override_is_rejected(db, field, value):
+    tid = add_track(db, "a.mp3")
+    with pytest.raises(ValueError):
+        data.save_override(db, tid, field, value)
+
+
+def test_export_includes_corrections_for_untagged_tracks(db):
+    tid = add_track(db, "a.mp3", "A", "T")
+    data.save_override(db, tid, "essentia_bpm", 126.0)
+    frame = data.export_frame(
+        data.load_library(db, {}), data.load_tags(db), data.load_overrides(db), {}
+    )
+    assert frame.loc[0, "adjusted_essentia_bpm"] == 126.0
+
+
+def test_comment_survives_tag_changes_and_blank_removes_it(db):
+    tid = add_track(db, "a.mp3")
+    data.save_comment(db, tid, "  great intro, mix out at 5:00  ")
+    data.save_tags(db, tid, FULL)
+    assert data.load_comments(db) == {tid: "great intro, mix out at 5:00"}
+    data.save_comment(db, tid, "   ")
+    assert data.load_comments(db) == {}
+
+
+def test_rename_keeps_the_original_and_can_be_undone(db):
+    tid = add_track(db, "a.mp3", "Gaisr", "Pullpush")
+    data.save_name(db, tid, "artist", " Gaiser ")
+    tracks = data.load_library(db, {})
+    data.apply_names(tracks, data.load_names(db))
+    assert (tracks[0]["artist"], tracks[0]["original_artist"]) == ("Gaiser", "Gaisr")
+    frame = data.export_frame(tracks, {}, {}, {})
+    assert frame.loc[0, "artist"] == "Gaiser" and frame.loc[0, "original_artist"] == "Gaisr"
+
+    data.save_name(db, tid, "artist", "")
+    assert data.load_names(db) == {}
+
+
+def test_only_artist_and_title_can_be_renamed(db):
+    tid = add_track(db, "a.mp3")
+    with pytest.raises(ValueError):
+        data.save_name(db, tid, "album", "x")
+
+
+def test_bass_column_is_added_to_an_existing_tag_table(db):
+    tid = add_track(db, "a.mp3")
+    conn = init_db(db)
+    conn.execute("ALTER TABLE track_tags DROP COLUMN bass")
+    conn.execute("INSERT INTO track_tags (track_id, genre) VALUES (?, 'House')", (tid,))
+    conn.commit()
+    conn.close()
+
+    init_db(db).close()
+
+    saved = data.load_tags(db)[tid]
+    assert saved["genre"] == "House" and saved["bass"] == []
