@@ -86,7 +86,8 @@ python -m src.cli recommend --all [--output results/tracce_consigliate.xlsx] [--
 
 # bridge — tracks that connect two others (from A to C through B)
 python -m src.cli bridge A C [--limit 10] [--db PATH]     # A, C: ID, or quoted words matching one track
-#   e.g. bridge 766 405. Ranked by the weaker of the two links (sound similarity x key x BPM, all blocks and
+python -m src.cli bridge --from A1 A2 ... --to C1 C2 ...  # between two blocks of a set
+#   e.g. bridge 766 405. For a block, a link is the mean over its tracks. Ranked by the weaker of the two links (sound similarity x key x BPM, all blocks and
 #   every Essentia output); also prints the direct A-C link and which traits come from A, from C or from both.
 
 # bassline — score bassline types for tracks already in the DB (no full re-analysis)

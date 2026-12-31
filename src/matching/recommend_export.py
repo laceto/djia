@@ -26,7 +26,7 @@ NOTES = [
     "Dettaglio: una riga per consiglio, con BPM, key, fase e punteggi.",
     "Fasi: quanto ogni traccia è adatta a ciascuna fase.",
     "Tool (foglio e colonna): 90% = più adatta da sovrapporre del 90% della libreria. Solo dati, senza tag.",
-    "Ritmo in primo piano, poca melodia, voce e basso, carattere neutro, struttura costante, spazio.",
+    "Ritmo in primo piano, melodia minima o ripetuta, poca voce, basso leggero o secco, neutra, costante, spazio.",
     "Usa le misure del progetto ed Essentia. Un solo difetto evidente abbassa tutto il punteggio.",
     "Punto debole: l'elemento che più la allontana da una tool.",
     "",
@@ -152,7 +152,7 @@ def export_recommendations_xlsx(db_path: str, output: str) -> int:
     _style(summary, [7, 48, 8, 7, 12, 12, 8] + [48, 7] * len(NEEDS), numbers)
     _style(detail, [7, 48, 8, 7, 12, 12, 32, 48, 14, 16, 16, 14, 14, 11, 12, 11], numbers)
     _style(phase_sheet, [7, 48, 8, 7, 12, 12, 14, 11, 11, 11, 11, 13], numbers)
-    _style(tool_sheet, [7, 48, 8, 7, 12, 12, 8, 18, 9, 11, 9, 11, 11, 11, 9], numbers)
+    _style(tool_sheet, [7, 48, 8, 7, 12, 12, 8, 26, 9, 13, 9, 13, 11, 11, 9], numbers)
     _style(compare, [7, 48, 8, 7, 12, 12, 14, 22, 14, 26, 24], numbers)
     note = "Servono almeno 10 tag di energia per fase." if learned is None else (
         f"{learned['n_tags']} tag; indovina il {learned['accuracy']:.0%} delle tracce non viste "
