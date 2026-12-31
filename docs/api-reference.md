@@ -121,6 +121,9 @@ Public entry points for programmatic use. Import the package from the repo root.
   (violations are penalised, remaining ones listed in `weak_links`). Returns `ids`, `labels`,
   `anchor_positions`, `links`, `total`, `mean_link`, `weak_links`, `bpm`, `keys`, `blocks`. Weights are
   untuned (equal blocks); no ground truth yet.
+- **`recommend.TrackRecommender(db_path)`** — loads the library once; `.find(query) -> [ids]`,
+  `.recommend(track_id) -> [dict]` with one pick per need (`bassline`, `bassline_mood`, `overall`,
+  `compromise`), each with `id`, `label`, `bpm`, `key`, `bassline`, `overall`, `stability`. Read-only.
 
 ## AI layer (`src/ai/`)
 
