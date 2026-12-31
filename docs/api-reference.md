@@ -124,10 +124,14 @@ Public entry points for programmatic use. Import the package from the repo root.
 - **`recommend.TrackRecommender(db_path)`** — loads the library once; `.find(query) -> [ids]`,
   `.recommend(track_id) -> [dict]` with one pick per need (`bassline`, `bassline_mood`, `overall`,
   `compromise`), each with `id`, `label`, `bpm`, `key`, `bassline`, `overall`, `stability`. Read-only.
+- **`recommend_export.export_recommendations_xlsx(db_path, output) -> n_tracks`** — picks + phases to Excel.
 
 ## AI layer (`src/ai/`)
 
 - **`transition_mapper`** — scores track-to-track transition compatibility.
+- **`phase_classifier.classify_phases(db_path) -> {track_id: dict}`** — `phase`, `second`, `margin`, `clear`,
+  `scores`: the `setlist_generator.score_phases` scores as library percentiles, highest wins. Measured data
+  only (Essentia BPM first); manual tags and overrides are never read.
 - **`playlist_generator`** — builds optimal DJ sequences from transition scores.
 - **`setlist_generator.generate_setlist(db_path, n_tracks=28, output_path, with_mix_sheets=True) -> path`**
   — data-driven 5-phase set (warm-up→build→peak→breakdown→comeback): phase quotas by proportion,

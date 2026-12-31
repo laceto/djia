@@ -156,9 +156,11 @@ class TrackRecommender:
         overall = np.clip(sound, 0.0, 1.0) * penalty
         weights = np.random.default_rng(0).uniform(*WEIGHT_RANGE, (N_WEIGHTINGS, len(names)))
         varied = (np.clip(cosine(weights), 0.0, 1.0) * penalty)[:, candidates]
-        top = np.argsort(-varied, axis=1, kind="stable")[:, :TOP_N]
+        n_top = min(TOP_N, len(candidates))
+        # Ties all count, so two copies of one song do not split each other's share.
+        cutoff = np.partition(varied, -n_top, axis=1)[:, [-n_top]]
         stability = np.zeros(len(self.ids))
-        stability[candidates] = np.bincount(top.ravel(), minlength=len(candidates)) / N_WEIGHTINGS
+        stability[candidates] = ((varied >= cutoff) & (varied > 0)).mean(axis=0)
 
         def best(*scores: np.ndarray) -> int:
             """Candidate with the highest first score; later scores break ties."""
