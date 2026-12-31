@@ -1,9 +1,9 @@
 """Tests for mixing metrics scoring."""
 
 import pytest
-from src.mixing_metrics import (
-    calculate_bpm_compatibility,
-    calculate_key_compatibility,
+from src.ai.transition_mapper import (
+    _calculate_bpm_compatibility as calculate_bpm_compatibility,
+    _calculate_key_compatibility as calculate_key_compatibility,
 )
 
 

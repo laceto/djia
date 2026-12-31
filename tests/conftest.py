@@ -46,6 +46,38 @@ def temp_audio_dir():
         yield tmpdir_path
 
 
+def _synthetic_techno(bpm: float, root_hz: float, sr: int = 44100, bars: int = 32) -> np.ndarray:
+    """Stereo four-to-the-floor track: kick, then hats, bass and a minor chord, one more every 8 bars."""
+    beat = 60.0 / bpm
+    t = np.arange(int(bars * 4 * beat * sr)) / sr
+    phase = t % beat
+    kick = np.sin(2 * np.pi * (50 * phase + 6 * (1 - np.exp(-phase / 0.03)))) * np.exp(-phase / 0.12)
+    offbeat = (t + beat / 2) % beat
+    hats = np.random.default_rng(0).normal(size=t.size) * np.exp(-offbeat / 0.03)
+    bass = np.sin(2 * np.pi * root_hz * t) * (phase > beat / 4)
+    chord = sum(np.sin(2 * np.pi * root_hz * 4 * ratio * t) for ratio in (1, 2 ** (3 / 12), 2 ** (7 / 12)))
+    step = 8 * 4 * beat
+    mix = 0.5 * kick + 0.1 * hats * (t >= step) + 0.2 * bass * (t >= 2 * step) + 0.05 * chord * (t >= 3 * step)
+    return np.column_stack([mix, 0.8 * mix])
+
+
+@pytest.fixture(scope="session")
+def synthetic_library(tmp_path_factory):
+    """A working directory whose data/ holds two generated tracks: real ones are never in the repo."""
+    root = tmp_path_factory.mktemp("library")
+    (root / "data").mkdir()
+    sf.write(root / "data" / "prova.mp3", _synthetic_techno(128.0, 55.0), 44100)
+    sf.write(root / "data" / "prova_2.wav", _synthetic_techno(125.0, 49.0), 44100)
+    return root
+
+
+@pytest.fixture
+def library_cwd(synthetic_library, monkeypatch):
+    """Run from the synthetic library, so that relative data/ paths never touch the user's files."""
+    monkeypatch.chdir(synthetic_library)
+    return synthetic_library
+
+
 @pytest.fixture
 def temp_db():
     """Create a temporary SQLite database."""

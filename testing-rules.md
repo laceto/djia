@@ -20,6 +20,8 @@ ruff format src/
   `test_database.py`, `test_traktor.py`, `test_djuced.py`, `test_full_pipeline.py`,
   `test_mixing_metrics.py`.
 - Shared fixtures are in `tests/conftest.py`.
+- Tests never need real tracks. For audio files use the `library_cwd` fixture: it runs the test from a
+  temporary folder whose `data/` holds generated tracks, so the user's own `data/` is never written.
 - Build test `Track` objects with `create_test_track(...)` from `src/features/schema.py` rather than
   constructing the nested dataclasses by hand.
 - Run `ruff check` / `ruff format` on any `src/` code you touch before considering it done.

@@ -420,3 +420,9 @@ class TestTrackStore:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_insert_track_without_duration_raises(temp_db):
+    """Only a duplicate path is 'already exists'; any other failed constraint must surface."""
+    with pytest.raises(sqlite3.IntegrityError):
+        TrackStore(temp_db).insert_track("/x.wav", "x.wav", ".wav", None)

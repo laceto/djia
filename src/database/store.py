@@ -59,9 +59,11 @@ class TrackStore:
             logger.info(f"Inserted track {track_id}: {file_name}")
             return track_id
         except sqlite3.IntegrityError:
+            existing_id = self.get_track_id(file_path)
+            if existing_id is None:  # another constraint failed, e.g. a missing duration
+                raise
             logger.warning(f"Track already exists: {file_path}")
-            # Return existing track ID
-            return self.get_track_id(file_path)
+            return existing_id
         except Exception as e:
             logger.error(f"Error inserting track: {e}")
             raise
