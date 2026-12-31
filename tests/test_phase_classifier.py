@@ -64,5 +64,5 @@ def test_export_all(lib, tmp_path, monkeypatch):
     assert book.sheetnames == ["Sintesi", "Dettaglio", "Fasi", "Confronto tag", "Leggimi"]
     rows = list(book["Sintesi"].iter_rows(min_row=2, values_only=True))
     assert len(rows) == 24 and {r[4] for r in rows} <= set(PHASES.values())
-    assert [r[8] for r in book["Confronto tag"].iter_rows(min_row=2, values_only=True)] == ["Uguale"]
+    assert [r[9] for r in book["Confronto tag"].iter_rows(min_row=2, values_only=True)] == ["Uguale"]
     assert not [c for ws in book for row in ws for c in row if c.data_type == "f"]

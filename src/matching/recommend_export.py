@@ -8,6 +8,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
 from ..ai.phase_classifier import CLEAR_MARGIN, PHASES, classify_phases
+from ..ai.phase_learner import TAG_PHASE, learn_phases
 from .anchored_playlist import _table_exists
 from .recommend import NEEDS, TrackRecommender
 
@@ -15,9 +16,6 @@ FONT = "Arial"
 HEADER_FILL = PatternFill("solid", fgColor="1F2937")
 PHASE_FILL = {name: PatternFill("solid", fgColor=color) for name, color in
               zip(PHASES.values(), ("FDE9C9", "D6E8FA", "F8CFCF", "E3DAF5"), strict=True)}
-
-# Manual energy tag -> phase, for the comparison sheet only. No tag corresponds to a breakdown.
-TAG_PHASE = {"E1_Aperitivo_Lounge": "warmup", "E2_Warmup": "warmup", "E3_Mid_Groove": "build", "E4_Peak_Time": "peak"}
 
 NOTES = [
     "Tracce consigliate e fase del set",
@@ -31,6 +29,9 @@ NOTES = [
     "",
     "Fase: calcolata solo dai dati misurati (mood, volume, brillantezza, BPM), senza tag o etichette manuali.",
     "Punteggi di fase: 90% = più adatta a quella fase del 90% della libreria. Vince il più alto.",
+    "Fase dai tag: imparata dai tuoi tag di energia (Essentia + BPM). {learned}",
+    "Per le tracce che hai taggato è prevista senza guardare quel tag, quindi può essere diversa dal tag.",
+    "Probabilità: quanto il modello è convinto della fase dai tag.",
     f"Incerta: la seconda fase è a meno di {CLEAR_MARGIN:.0%} dalla prima; valgono entrambe.",
     "",
     "Stessa bassline: conta solo basso e sub. Key e BPM non pesano.",
@@ -85,9 +86,14 @@ def export_recommendations_xlsx(db_path: str, output: str) -> int:
     """Write the workbook and return the number of tracks in it."""
     recommender = TrackRecommender(db_path)
     phases = classify_phases(db_path)
+    learned = learn_phases(db_path)
+    learned_tracks = learned["tracks"] if learned else {}
 
     def phase(track_id: int) -> str:
         return PHASES[phases[track_id]["phase"]] if track_id in phases else ""
+
+    def learned_phase(track_id: int) -> str:
+        return PHASES[learned_tracks[track_id]["phase"]] if track_id in learned_tracks else ""
 
     def bpm(value: float | None) -> float | None:
         return None if value is None else round(value, 1)
@@ -97,41 +103,47 @@ def export_recommendations_xlsx(db_path: str, output: str) -> int:
     summary.title = "Sintesi"
     detail, phase_sheet, compare, notes = (
         book.create_sheet(t) for t in ("Dettaglio", "Fasi", "Confronto tag", "Leggimi"))
-    base = ["ID", "Traccia", "BPM", "Key", "Fase"]
+    base = ["ID", "Traccia", "BPM", "Key", "Fase", "Fase dai tag"]
     summary.append(base + [h for name in NEEDS.values() for h in (name, "ID")])
     detail.append([*base, "Cosa cerchi", "Traccia consigliata", "ID consigliata", "BPM consigliata",
-                   "Key consigliata", "Fase consigliata", "Bassline", "Complesso", "Stabilità"])
-    phase_sheet.append([*base, "Seconda fase", "Esito", *PHASES.values()])
-    compare.append([*base, "Seconda fase", "Tag energia", "Fase dal tag", "Confronto"])
+                   "Key consigliata", "Fase consigliata", "Fase dai tag consigliata", "Bassline", "Complesso", "Stabilità"])
+    phase_sheet.append([*base, "Seconda fase", "Esito", *PHASES.values(), "Probabilità"])
+    compare.append([*base, "Seconda fase", "Tag energia", "Il tuo tag", "Confronto fase", "Confronto fase dai tag"])
     tags = _energy_tags(db_path)
 
     for track_id in sorted(recommender.ids, key=lambda i: _clean(recommender.labels[i]).lower()):
         track = recommender.info(track_id)
-        row = [track_id, _clean(track["label"]), bpm(track["bpm"]), track["key"], phase(track_id)]
+        row = [track_id, _clean(track["label"]), bpm(track["bpm"]), track["key"], phase(track_id),
+               learned_phase(track_id)]
         picks = {p["need"]: p for p in recommender.recommend(track_id)}
         summary.append(row + [v for need in NEEDS for v in (
             (_clean(picks[need]["label"]), picks[need]["id"]) if need in picks else (None, None))])
         for need, p in picks.items():
             detail.append([*row, NEEDS[need], _clean(p["label"]), p["id"], bpm(p["bpm"]), p["key"], phase(p["id"]),
-                           round(p["bassline"], 3), round(p["overall"], 3), p["stability"]])
+                           learned_phase(p["id"]), round(p["bassline"], 3), round(p["overall"], 3), p["stability"]])
         if track_id in phases:
             result = phases[track_id]
             phase_sheet.append([*row, PHASES[result["second"]], "Netta" if result["clear"] else "Incerta",
-                                *(round(result["scores"][p], 3) for p in PHASES)])
+                                *(round(result["scores"][p], 3) for p in PHASES),
+                                learned_tracks.get(track_id, {}).get("probability")])
             if track_id in tags:
                 expected = TAG_PHASE[tags[track_id]]
                 verdict = ("Uguale" if expected == result["phase"]
                            else "Uguale alla seconda fase" if expected == result["second"] else "Diversa")
-                compare.append([*row, PHASES[result["second"]], tags[track_id], PHASES[expected], verdict])
+                compare.append([*row, PHASES[result["second"]], tags[track_id], PHASES[expected], verdict,
+                                "Uguale" if learned_phase(track_id) == PHASES[expected] else "Diversa"])
 
-    numbers = {"BPM": "0.0", "BPM consigliata": "0.0", "Bassline": "0.00", "Complesso": "0.00", "Stabilità": "0%",
+    numbers = {"BPM": "0.0", "BPM consigliata": "0.0", "Bassline": "0.00", "Complesso": "0.00", "Stabilità": "0%", "Probabilità": "0%",
                **dict.fromkeys(PHASES.values(), "0%")}
-    _style(summary, [7, 48, 8, 7, 12] + [48, 7] * len(NEEDS), numbers)
-    _style(detail, [7, 48, 8, 7, 12, 32, 48, 14, 16, 16, 14, 11, 12, 11], numbers)
-    _style(phase_sheet, [7, 48, 8, 7, 12, 14, 11, 11, 11, 11, 12], numbers)
-    _style(compare, [7, 48, 8, 7, 12, 14, 22, 14, 26], numbers)
+    _style(summary, [7, 48, 8, 7, 12, 12] + [48, 7] * len(NEEDS), numbers)
+    _style(detail, [7, 48, 8, 7, 12, 12, 32, 48, 14, 16, 16, 14, 14, 11, 12, 11], numbers)
+    _style(phase_sheet, [7, 48, 8, 7, 12, 12, 14, 11, 11, 11, 11, 12, 13], numbers)
+    _style(compare, [7, 48, 8, 7, 12, 12, 14, 22, 14, 26, 24], numbers)
+    note = "Servono almeno 10 tag di energia per fase." if learned is None else (
+        f"{learned['n_tags']} tag; indovina il {learned['accuracy']:.0%} delle tracce non viste "
+        f"(rispondere sempre la fase più comune: {learned['baseline']:.0%}). Non prevede Breakdown.")
     for i, text in enumerate(NOTES, 1):
-        cell = notes.cell(i, 1, text.format(n=len(recommender.ids)))
+        cell = notes.cell(i, 1, text.format(n=len(recommender.ids), learned=note))
         cell.font = Font(name=FONT, size=10, bold=i == 1)
         cell.alignment = Alignment(wrap_text=True, vertical="top")
     notes.column_dimensions["A"].width = 110

@@ -132,6 +132,9 @@ Public entry points for programmatic use. Import the package from the repo root.
 - **`phase_classifier.classify_phases(db_path) -> {track_id: dict}`** — `phase`, `second`, `margin`, `clear`,
   `scores`: the `setlist_generator.score_phases` scores as library percentiles, highest wins. Measured data
   only (Essentia BPM first); manual tags and overrides are never read.
+- **`phase_learner.learn_phases(db_path) -> dict | None`** — phase learned from the energy tags (warm up, build,
+  peak): `tracks`, cross-validated `accuracy`, `baseline`, `n_tags`. Tagged tracks get held-out predictions;
+  `None` with fewer than 10 tags in a phase.
 - **`playlist_generator`** — builds optimal DJ sequences from transition scores.
 - **`setlist_generator.generate_setlist(db_path, n_tracks=28, output_path, with_mix_sheets=True) -> path`**
   — data-driven 5-phase set (warm-up→build→peak→breakdown→comeback): phase quotas by proportion,

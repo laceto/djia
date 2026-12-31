@@ -80,7 +80,8 @@ python -m src.cli recommend QUERY [--limit 10] [--db PATH]
 python -m src.cli recommend --all [--output results/tracce_consigliate.xlsx] [--db PATH]
 #   whole library to Excel: picks, scores and set phase (warm up/build/peak/breakdown) of every track.
 #   The phase comes from measured data only, never from manual tags (src/ai/phase_classifier.py);
-#   the "Confronto tag" sheet compares it with the energy tags of the tagging app.
+#   "Fase dai tag" is a second phase learned from the tagging-app energy tags (src/ai/phase_learner.py);
+#   the "Confronto tag" sheet compares both with the energy tags of the tagging app.
 
 # bassline — score bassline types for tracks already in the DB (no full re-analysis)
 python -m src.cli bassline [--track-id ID [ID ...]] [--only-missing] [--workers N] [--db PATH]
