@@ -143,7 +143,9 @@ def build_similarity_matrix(
     if unknown:
         raise ValueError(f"Unknown block weight(s): {sorted(unknown)}; expected {sorted(DEFAULT_WEIGHTS)}")
     stat = Path(db_path).stat()
-    signature = json.dumps([stat.st_size, stat.st_mtime_ns, sorted(w.items())])
+    # The columns are part of the signature so that a cache from an older feature set is rebuilt.
+    signature = json.dumps([stat.st_size, stat.st_mtime_ns, sorted(w.items()),
+                            SIMILARITY_FEATURES, BASS_COLUMNS, ESSENTIA_COLUMNS])
     cache_path = Path(db_path).parent / CACHE_NAME
     ids, feats, cols, labels = _load(db_path)
 

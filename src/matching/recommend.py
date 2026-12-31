@@ -26,7 +26,7 @@ from .similarity import bpm_penalty, camelot_penalty
 TIMBRE_COLUMNS = [
     "spectral_centroid_mean", "spectral_centroid_std", "spectral_rolloff_mean", "spectral_flux_mean",
     "harmonic_ratio", "percussive_ratio", "mfcc_mean", "mfcc_std", "mfcc_delta_mean", "chroma_variance",
-    "chroma_entropy", "spectral_flatness", "zero_crossing_rate", "roughness", "vocal_presence",
+    "spectral_flatness", "zero_crossing_rate", "roughness", "vocal_presence",
 ]
 RHYTHM_COLUMNS = [
     "swing_score", "onset_strength_mean", "onset_strength_std", "beat_strength", "kick_rate", "perc_rate",
