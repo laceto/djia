@@ -8,6 +8,7 @@ Read-only: nothing is written to the database.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 
 import numpy as np
@@ -51,6 +52,12 @@ def _column(rows: dict[int, dict], ids: list[int], name: str) -> np.ndarray:
     return np.array([np.nan if v is None else v for v in values], dtype=float)
 
 
+def _song_key(label: str) -> str:
+    """Label without case, punctuation, file extension and "Original Mix", to spot two copies of a song."""
+    text = re.sub(r"original mix|\.(mp3|wav|flac|aiff?|m4a)$", "", label.lower().strip())
+    return re.sub(r"[\W_]+", "", text)
+
+
 class TrackRecommender:
     """Load the library once, then call :meth:`recommend` for as many tracks as needed."""
 
@@ -90,6 +97,7 @@ class TrackRecommender:
                 self.labels[i] = f"{t['artist']} - {t['title']}"
             self._search[i] = f"{self.labels[i]} {t['file_name']}".lower()
 
+        self._songs = [_song_key(self.labels[i]) for i in self.ids]
         self.keys = [feats[i].get("camelot_key") for i in self.ids]
         self.bpm = np.where(np.isfinite(cols["essentia_bpm"]), cols["essentia_bpm"], cols["stored_bpm"])
         blocks = {
@@ -136,6 +144,9 @@ class TrackRecommender:
             for k, key in enumerate(self.keys)
         ])
         allowed = sound < DUPLICATE_THRESHOLD  # same audio saved twice, and the query itself
+        song = self._songs[q]
+        if song:  # another copy of the same song, e.g. a different rip
+            allowed &= np.array([other != song for other in self._songs])
         allowed[q] = False
         candidates = np.flatnonzero(allowed)
         if not len(candidates):

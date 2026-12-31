@@ -56,6 +56,16 @@ def test_same_audio_saved_twice_is_never_picked(lib):
     assert copy not in [p["id"] for p in TrackRecommender(db).recommend(query)]
 
 
+def test_other_copy_of_the_same_song_is_never_picked(lib):
+    db, ids = lib
+    query = ids["A"][0]
+    copy = next(p["id"] for p in TrackRecommender(db).recommend(query) if p["need"] == "overall")
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE tracks SET artist = 'X', title = 'Song' WHERE id = ?", (query,))
+        conn.execute("UPDATE tracks SET artist = 'x', title = 'Song (Original Mix)' WHERE id = ?", (copy,))
+    assert copy not in [p["id"] for p in TrackRecommender(db).recommend(query)]
+
+
 def test_works_without_essentia(tmp_path):
     db, ids = _make_db(tmp_path, with_essentia=False)
     assert "bassline_mood" not in [p["need"] for p in TrackRecommender(db).recommend(ids["A"][0])]
