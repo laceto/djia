@@ -11,6 +11,8 @@ from src.ai import (
     generate_playlist,
 )
 
+pytestmark = pytest.mark.usefixtures("library_cwd")  # analysis writes data/spectrograms
+
 
 class TestFullPipeline:
     """End-to-end pipeline tests."""

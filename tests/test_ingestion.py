@@ -8,6 +8,8 @@ from src.ingestion import AudioScanner, AudioLoader
 # Configure logging for tests
 logging.basicConfig(level=logging.DEBUG)
 
+pytestmark = pytest.mark.usefixtures("library_cwd")
+
 
 class TestAudioScanner:
     """Test cases for AudioScanner."""
@@ -82,7 +84,7 @@ class TestAudioLoader:
         # Try first file
         result = loader.load_audio(files[0]['path'])
         assert result is not None, "Failed to load audio"
-        y, sr = result
+        y, sr = result['audio_array'], result['sample_rate']
         assert sr == 22050, f"Sample rate should be 22050, got {sr}"
         assert len(y) > 0, "No audio samples loaded"
 
@@ -92,9 +94,9 @@ class TestAudioLoader:
         files = scanner.scan()
         loader = AudioLoader(target_sr=22050)
         result = loader.load_audio(files[0]['path'])
-        if result:
-            y, sr = result
-            assert sr == 22050, f"Expected 22050 Hz, got {sr} Hz"
+        assert result is not None, "Failed to load audio"
+        y, sr = result['audio_array'], result['sample_rate']
+        assert sr == 22050, f"Expected 22050 Hz, got {sr} Hz"
 
     def test_loader_mono_conversion(self):
         """Test loader converts to mono."""
@@ -102,9 +104,9 @@ class TestAudioLoader:
         files = scanner.scan()
         loader = AudioLoader()
         result = loader.load_audio(files[0]['path'])
-        if result:
-            y, sr = result
-            assert len(y.shape) == 1, "Audio should be mono (1D array)"
+        assert result is not None, "Failed to load audio"
+        y, sr = result['audio_array'], result['sample_rate']
+        assert len(y.shape) == 1, "Audio should be mono (1D array)"
 
     def test_loader_extracts_metadata(self):
         """Test loader extracts metadata from files."""
@@ -117,7 +119,12 @@ class TestAudioLoader:
         assert 'file_path' in metadata, "Missing file_path in metadata"
         assert 'file_name' in metadata, "Missing file_name in metadata"
         assert 'format' in metadata, "Missing format in metadata"
-        assert 'duration' in metadata or metadata['duration'] is None
+
+    def test_loader_reads_duration(self):
+        """Every format gets a duration: the tracks table requires one."""
+        for file_info in AudioScanner("data").scan():
+            duration = AudioLoader().extract_metadata(file_info['path'])['duration']
+            assert duration == pytest.approx(60, abs=3), file_info['name']
 
     def test_loader_validates_audio(self):
         """Test loader validates audio files."""
@@ -136,10 +143,10 @@ class TestAudioLoader:
         loader = AudioLoader()
 
         result = loader.load_audio(files[0]['path'], duration=5.0)
-        if result:
-            y, sr = result
-            duration = len(y) / sr
-            assert duration <= 5.1, f"Duration exceeded 5 seconds: {duration}"
+        assert result is not None, "Failed to load audio"
+        y, sr = result['audio_array'], result['sample_rate']
+        duration = len(y) / sr
+        assert duration <= 5.1, f"Duration exceeded 5 seconds: {duration}"
 
     def test_loader_gracefully_handles_errors(self):
         """Test loader handles corrupted/invalid files gracefully."""
@@ -160,10 +167,7 @@ class TestAudioLoader:
             if result is None:
                 failed.append(file_info['name'])
 
-        if failed:
-            print(f"Warning: {len(failed)} files failed to load: {failed}")
-        # Allow some failures (corrupt files)
-        assert len(failed) < len(files), "Too many files failed to load"
+        assert files and not failed, f"Files failed to load: {failed}"
 
 
 if __name__ == "__main__":

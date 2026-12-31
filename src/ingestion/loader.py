@@ -98,7 +98,7 @@ class AudioLoader:
         # Extract duration from librosa if not found
         if metadata['duration'] is None:
             try:
-                audio_data = librosa.get_duration(filename=str(file_path))
+                audio_data = librosa.get_duration(path=str(file_path))
                 metadata['duration'] = float(audio_data)
             except Exception as e:
                 logger.warning(f"Could not extract duration from {file_path}: {e}")
