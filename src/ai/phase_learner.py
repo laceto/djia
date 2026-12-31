@@ -1,8 +1,8 @@
 """Set phase learned from the energy tags of the tagging app (warm up, build, peak).
 
 A small logistic regression on Essentia mood and tempo. Unlike ``phase_classifier`` it depends on the
-user's own tags. There is no breakdown class because no energy tag means one. Tagged tracks get a
-prediction from a model that did not see their tag, so comparing it with the tag is fair.
+user's own tags. Tagged tracks get a prediction from a model that did not see their tag, so comparing
+it with the tag is fair.
 """
 
 import sqlite3

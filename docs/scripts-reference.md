@@ -78,7 +78,7 @@ python -m src.cli recommend QUERY [--limit 10] [--db PATH]
 #   "Stabilita" = share of 500 random block weightings (+/-50%) that keep the track in the overall top 10;
 #   the overall pick is the most stable one. Uses tagging-app corrections; read-only on the DB.
 python -m src.cli recommend --all [--output results/tracce_consigliate.xlsx] [--db PATH]
-#   whole library to Excel: picks, scores and set phase (warm up/build/peak/breakdown) of every track.
+#   whole library to Excel: picks, scores and set phase (warm up/build/peak) of every track.
 #   The phase comes from measured data only, never from manual tags (src/ai/phase_classifier.py);
 #   "Fase dai tag" is a second phase learned from the tagging-app energy tags (src/ai/phase_learner.py);
 #   the "Confronto tag" sheet compares both with the energy tags of the tagging app.

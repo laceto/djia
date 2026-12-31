@@ -1,4 +1,4 @@
-"""Set phase (warm up, build, peak, breakdown) of every track, from measured data only.
+"""Set phase (warm up, build, peak) of every track, from measured data only.
 
 Uses the phase scores of the setlist generator (mood, loudness, brightness, BPM). A raw score is not
 comparable between phases, so each one becomes a library percentile: "fits this phase better than x% of
@@ -13,7 +13,7 @@ import numpy as np
 
 from .setlist_generator import load_library, score_phases
 
-PHASES = {"warmup": "Warm up", "build": "Build", "peak": "Peak", "breakdown": "Breakdown"}
+PHASES = {"warmup": "Warm up", "build": "Build", "peak": "Peak"}
 CLEAR_MARGIN = 0.10  # below this lead over the second phase the call is flagged as uncertain
 
 

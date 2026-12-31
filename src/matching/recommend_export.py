@@ -15,7 +15,7 @@ from .recommend import NEEDS, TrackRecommender
 FONT = "Arial"
 HEADER_FILL = PatternFill("solid", fgColor="1F2937")
 PHASE_FILL = {name: PatternFill("solid", fgColor=color) for name, color in
-              zip(PHASES.values(), ("FDE9C9", "D6E8FA", "F8CFCF", "E3DAF5"), strict=True)}
+              zip(PHASES.values(), ("FDE9C9", "D6E8FA", "F8CFCF"), strict=True)}
 
 NOTES = [
     "Tracce consigliate e fase del set",
@@ -25,7 +25,6 @@ NOTES = [
     "Dettaglio: una riga per consiglio, con BPM, key, fase e punteggi.",
     "Fasi: quanto ogni traccia è adatta a ciascuna fase.",
     "Confronto tag: fase calcolata contro il tuo tag di energia (E1-E2 = Warm up, E3 = Build, E4 = Peak).",
-    "Nessun tag di energia equivale a Breakdown, quindi quelle righe non possono coincidere.",
     "",
     "Fase: calcolata solo dai dati misurati (mood, volume, brillantezza, BPM), senza tag o etichette manuali.",
     "Punteggi di fase: 90% = più adatta a quella fase del 90% della libreria. Vince il più alto.",
@@ -137,11 +136,11 @@ def export_recommendations_xlsx(db_path: str, output: str) -> int:
                **dict.fromkeys(PHASES.values(), "0%")}
     _style(summary, [7, 48, 8, 7, 12, 12] + [48, 7] * len(NEEDS), numbers)
     _style(detail, [7, 48, 8, 7, 12, 12, 32, 48, 14, 16, 16, 14, 14, 11, 12, 11], numbers)
-    _style(phase_sheet, [7, 48, 8, 7, 12, 12, 14, 11, 11, 11, 11, 12, 13], numbers)
+    _style(phase_sheet, [7, 48, 8, 7, 12, 12, 14, 11, 11, 11, 11, 13], numbers)
     _style(compare, [7, 48, 8, 7, 12, 12, 14, 22, 14, 26, 24], numbers)
     note = "Servono almeno 10 tag di energia per fase." if learned is None else (
         f"{learned['n_tags']} tag; indovina il {learned['accuracy']:.0%} delle tracce non viste "
-        f"(rispondere sempre la fase più comune: {learned['baseline']:.0%}). Non prevede Breakdown.")
+        f"(rispondere sempre la fase più comune: {learned['baseline']:.0%}).")
     for i, text in enumerate(NOTES, 1):
         cell = notes.cell(i, 1, text.format(n=len(recommender.ids), learned=note))
         cell.font = Font(name=FONT, size=10, bold=i == 1)
