@@ -62,6 +62,7 @@ class TrackRecommender:
     """Load the library once, then call :meth:`recommend` for as many tracks as needed."""
 
     def __init__(self, db_path: str):
+        self.db_path = db_path
         self.ids, feats, cols, self.labels = _load(db_path)
         self._pos = {tid: k for k, tid in enumerate(self.ids)}
         conn = sqlite3.connect(db_path)

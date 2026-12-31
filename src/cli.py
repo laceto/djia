@@ -647,6 +647,54 @@ def cmd_recommend(args):
     return 0
 
 
+def cmd_bridge(args):
+    """Print the tracks that best connect two others."""
+    print_section("Bridge")
+
+    from .matching.bridge import TRAITS, find_bridges
+    from .matching.recommend import TrackRecommender
+
+    db_path = args.db or "db/djia.db"
+    if not Path(db_path).exists():
+        print(f"Error: database {db_path} not found")
+        return 1
+    try:
+        recommender = TrackRecommender(db_path)
+        ends = []
+        for query in (args.start, args.end):
+            found = recommender.find(query)
+            if len(found) != 1:
+                print(f"'{query}' matches {len(found)} tracks - use one ID" + (":" if found else ""))
+                for track_id in found[:15]:
+                    print(f"  {track_id:>5}  {recommender.labels[track_id]}")
+                return 1
+            ends.append(found[0])
+        result = find_bridges(recommender, *ends, top_n=args.limit)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        return 1
+
+    def bpm(value):
+        return "N/A" if value is None else f"{value:.0f}"
+
+    for name, track_id in zip("AC", ends):
+        track = recommender.info(track_id)
+        print(f"{name}: {track['label']} (ID {track_id}, {bpm(track['bpm'])} BPM, {track['key'] or 'N/A'})")
+    print(f"Passaggio diretto A-C: {result['direct']:.2f}\n")
+
+    def names(traits):
+        return ", ".join(TRAITS[t] for t in traits) or "-"
+
+    rows = [[b["label"][:50], b["id"], bpm(b["bpm"]), b["key"] or "N/A", f"{b['link_start']:.2f}",
+             f"{b['link_end']:.2f}", names(b["from_start"]), names(b["from_end"]), names(b["both"])]
+            for b in result["bridges"]]
+    print(tabulate(rows, headers=["Bridge", "ID", "BPM", "Key", "Con A", "Con C", "Solo da A", "Solo da C",
+                                  "In comune"], tablefmt="github", disable_numparse=True))
+    if not result["bridges"] or result["bridges"][0]["score"] <= result["direct"]:
+        print("\nNessuna bridge migliora il passaggio diretto: puoi andare da A a C senza ponte.")
+    return 0
+
+
 def cmd_cluster_library(args):
     """Group tracks into clusters (crates) from the multi-block feature embedding."""
     print_section("Track Clustering")
@@ -858,6 +906,14 @@ Examples:
     recommend_parser.add_argument('--limit', type=int, default=10, help='Max matching tracks to show (default: 10)')
     recommend_parser.add_argument('--db', help='Database path (default: db/djia.db)')
     recommend_parser.set_defaults(func=cmd_recommend)
+
+    # Bridge command
+    bridge_parser = subparsers.add_parser('bridge', help='Tracks that connect two others (from A to C through B)')
+    bridge_parser.add_argument('start', help='Track A: ID, or quoted words from artist/title/file name')
+    bridge_parser.add_argument('end', help='Track C: ID, or quoted words from artist/title/file name')
+    bridge_parser.add_argument('--limit', type=int, default=10, help='Number of bridges to show (default: 10)')
+    bridge_parser.add_argument('--db', help='Database path (default: db/djia.db)')
+    bridge_parser.set_defaults(func=cmd_bridge)
 
     # Cluster library command
     cluster_parser = subparsers.add_parser(

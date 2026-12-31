@@ -80,8 +80,14 @@ python -m src.cli recommend QUERY [--limit 10] [--db PATH]
 python -m src.cli recommend --all [--output results/tracce_consigliate.xlsx] [--db PATH]
 #   whole library to Excel: picks, scores and set phase (warm up/build/peak) of every track.
 #   The phase comes from measured data only, never from manual tags (src/ai/phase_classifier.py);
+#   The "Tool" sheet ranks every track as a DJ tool, measured data only (src/matching/tool_score.py).
 #   "Fase dai tag" is a second phase learned from the tagging-app energy tags (src/ai/phase_learner.py);
 #   the "Confronto tag" sheet compares both with the energy tags of the tagging app.
+
+# bridge — tracks that connect two others (from A to C through B)
+python -m src.cli bridge A C [--limit 10] [--db PATH]     # A, C: ID, or quoted words matching one track
+#   e.g. bridge 766 405. Ranked by the weaker of the two links (sound similarity x key x BPM, all blocks and
+#   every Essentia output); also prints the direct A-C link and which traits come from A, from C or from both.
 
 # bassline — score bassline types for tracks already in the DB (no full re-analysis)
 python -m src.cli bassline [--track-id ID [ID ...]] [--only-missing] [--workers N] [--db PATH]

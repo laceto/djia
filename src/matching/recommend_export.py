@@ -11,6 +11,7 @@ from ..ai.phase_classifier import CLEAR_MARGIN, PHASES, classify_phases
 from ..ai.phase_learner import TAG_PHASE, learn_phases
 from .anchored_playlist import _table_exists
 from .recommend import NEEDS, TrackRecommender
+from .tool_score import ELEMENTS, score_tools
 
 FONT = "Arial"
 HEADER_FILL = PatternFill("solid", fgColor="1F2937")
@@ -24,6 +25,11 @@ NOTES = [
     "Sintesi: una riga per traccia, con fase e quattro tracce consigliate.",
     "Dettaglio: una riga per consiglio, con BPM, key, fase e punteggi.",
     "Fasi: quanto ogni traccia è adatta a ciascuna fase.",
+    "Tool (foglio e colonna): 90% = più adatta da sovrapporre del 90% della libreria. Solo dati, senza tag.",
+    "Ritmo in primo piano, poca melodia, voce e basso, carattere neutro, struttura costante, spazio.",
+    "Usa le misure del progetto ed Essentia. Un solo difetto evidente abbassa tutto il punteggio.",
+    "Punto debole: l'elemento che più la allontana da una tool.",
+    "",
     "Confronto tag: fase calcolata contro il tuo tag di energia (E1-E2 = Warm up, E3 = Build, E4 = Peak).",
     "",
     "Fase: calcolata solo dai dati misurati (mood, volume, brillantezza, BPM), senza tag o etichette manuali.",
@@ -85,6 +91,7 @@ def export_recommendations_xlsx(db_path: str, output: str) -> int:
     """Write the workbook and return the number of tracks in it."""
     recommender = TrackRecommender(db_path)
     phases = classify_phases(db_path)
+    tools = score_tools(db_path)
     learned = learn_phases(db_path)
     learned_tracks = learned["tracks"] if learned else {}
 
@@ -100,10 +107,10 @@ def export_recommendations_xlsx(db_path: str, output: str) -> int:
     book = Workbook()
     summary = book.active
     summary.title = "Sintesi"
-    detail, phase_sheet, compare, notes = (
-        book.create_sheet(t) for t in ("Dettaglio", "Fasi", "Confronto tag", "Leggimi"))
+    detail, phase_sheet, tool_sheet, compare, notes = (
+        book.create_sheet(t) for t in ("Dettaglio", "Fasi", "Tool", "Confronto tag", "Leggimi"))
     base = ["ID", "Traccia", "BPM", "Key", "Fase", "Fase dai tag"]
-    summary.append(base + [h for name in NEEDS.values() for h in (name, "ID")])
+    summary.append([*base, "Tool"] + [h for name in NEEDS.values() for h in (name, "ID")])
     detail.append([*base, "Cosa cerchi", "Traccia consigliata", "ID consigliata", "BPM consigliata",
                    "Key consigliata", "Fase consigliata", "Fase dai tag consigliata", "Bassline", "Complesso", "Stabilità"])
     phase_sheet.append([*base, "Seconda fase", "Esito", *PHASES.values(), "Probabilità"])
@@ -115,7 +122,7 @@ def export_recommendations_xlsx(db_path: str, output: str) -> int:
         row = [track_id, _clean(track["label"]), bpm(track["bpm"]), track["key"], phase(track_id),
                learned_phase(track_id)]
         picks = {p["need"]: p for p in recommender.recommend(track_id)}
-        summary.append(row + [v for need in NEEDS for v in (
+        summary.append([*row, round(tools[track_id]["score"], 3)] + [v for need in NEEDS for v in (
             (_clean(picks[need]["label"]), picks[need]["id"]) if need in picks else (None, None))])
         for need, p in picks.items():
             detail.append([*row, NEEDS[need], _clean(p["label"]), p["id"], bpm(p["bpm"]), p["key"], phase(p["id"]),
@@ -132,11 +139,20 @@ def export_recommendations_xlsx(db_path: str, output: str) -> int:
                 compare.append([*row, PHASES[result["second"]], tags[track_id], PHASES[expected], verdict,
                                 "Uguale" if learned_phase(track_id) == PHASES[expected] else "Diversa"])
 
-    numbers = {"BPM": "0.0", "BPM consigliata": "0.0", "Bassline": "0.00", "Complesso": "0.00", "Stabilità": "0%", "Probabilità": "0%",
+    tool_sheet.append([*base, "Tool", "Punto debole", *ELEMENTS.values()])
+    for track_id in sorted(tools, key=lambda i: -tools[i]["score"]):
+        track, tool = recommender.info(track_id), tools[track_id]
+        tool_sheet.append([track_id, _clean(track["label"]), bpm(track["bpm"]), track["key"], phase(track_id),
+                           learned_phase(track_id), round(tool["score"], 3), ELEMENTS[tool["weakest"]],
+                           *(round(v, 3) for v in tool["elements"].values())])
+
+    numbers = {"Tool": "0%", **dict.fromkeys(ELEMENTS.values(), "0%"),
+               "BPM": "0.0", "BPM consigliata": "0.0", "Bassline": "0.00", "Complesso": "0.00", "Stabilità": "0%", "Probabilità": "0%",
                **dict.fromkeys(PHASES.values(), "0%")}
-    _style(summary, [7, 48, 8, 7, 12, 12] + [48, 7] * len(NEEDS), numbers)
+    _style(summary, [7, 48, 8, 7, 12, 12, 8] + [48, 7] * len(NEEDS), numbers)
     _style(detail, [7, 48, 8, 7, 12, 12, 32, 48, 14, 16, 16, 14, 14, 11, 12, 11], numbers)
     _style(phase_sheet, [7, 48, 8, 7, 12, 12, 14, 11, 11, 11, 11, 13], numbers)
+    _style(tool_sheet, [7, 48, 8, 7, 12, 12, 8, 18, 9, 11, 9, 11, 11, 11, 9], numbers)
     _style(compare, [7, 48, 8, 7, 12, 12, 14, 22, 14, 26, 24], numbers)
     note = "Servono almeno 10 tag di energia per fase." if learned is None else (
         f"{learned['n_tags']} tag; indovina il {learned['accuracy']:.0%} delle tracce non viste "
