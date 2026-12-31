@@ -57,7 +57,7 @@ NOISE_LABEL = 0  # HDBSCAN "unclustered" tracks; real clusters are 1-based
 TIMBRE_COLUMNS = (
     "spectral_centroid_mean", "spectral_centroid_std", "spectral_rolloff_mean",
     "spectral_flux_mean", "harmonic_ratio", "percussive_ratio", "mfcc_mean", "mfcc_std",
-    "mfcc_delta_mean", "chroma_variance", "chroma_entropy", "rms_mean", "rms_std", "rms_peak",
+    "mfcc_delta_mean", "chroma_variance", "rms_mean", "rms_std", "rms_peak",
     "spectral_flatness", "crest_factor", "onset_strength_mean", "onset_strength_std",
     "beat_strength", "zero_crossing_rate", "roughness",
 )

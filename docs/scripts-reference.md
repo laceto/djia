@@ -76,7 +76,7 @@ python -m src.cli recommend QUERY [--limit 10] [--db PATH]
 #   Needs: same bassline (bassline/sub columns only), bassline + mood (adds Essentia, 50/50), overall (bass,
 #   Essentia, timbre, rhythm, mood, structure x key x BPM), compromise (best on both bassline and overall).
 #   "Stabilita" = share of 500 random block weightings (+/-50%) that keep the track in the overall top 10;
-#   the overall pick is the most stable one. Uses tagging-app corrections; read-only on the DB.
+#   the overall pick is the best score among those at 90% or more. Uses tagging-app corrections; read-only on the DB.
 python -m src.cli recommend --all [--output results/tracce_consigliate.xlsx] [--db PATH]
 #   whole library to Excel: picks, scores and set phase (warm up/build/peak) of every track.
 #   The phase comes from measured data only, never from manual tags (src/ai/phase_classifier.py);

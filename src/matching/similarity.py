@@ -21,7 +21,7 @@ SIMILARITY_FEATURES = [
     'mfcc_std',
     'mfcc_delta_mean',
     'chroma_variance',
-    'chroma_entropy',
+    # chroma_entropy is left out: as computed it follows track length (rank correlation 0.99).
     'rms_mean',
     'rms_std',
     'rms_peak',

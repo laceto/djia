@@ -114,7 +114,7 @@ Public entry points for programmatic use. Import the package from the repo root.
   — full n x n similarity (diagonal 1.0) over every track with features: cosine over equal-weight `base`
   (SIMILARITY_FEATURES minus BPM) / `bass` / `essentia` blocks, x Camelot penalty x BPM penalty (Essentia BPM
   first). Blocks without data are skipped. `info` holds `blocks`, `bpm`, `keys`, `labels`, `cached`.
-  Cached beside the DB as `similarity_cache.npz`, keyed on DB size + mtime + weights.
+  Cached beside the DB as `similarity_cache.npz`, keyed on DB size + mtime + weights + columns.
 - **`anchored_playlist.build_anchored_playlist(db_path, anchors, n_tracks, keep_anchor_order=True, min_link=0.0, max_bpm_step=None, exclude=(), pool_size=80, beam=60, duplicate_threshold=0.98, weights=None, use_cache=True) -> dict`**
   — ordered playlist containing every anchor: candidate pool (anchor neighbours + bridge tracks) -> beam
   search per gap -> local-search polish with anchors fixed. Deterministic. `min_link`/`max_bpm_step` are soft

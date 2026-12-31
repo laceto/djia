@@ -1,8 +1,9 @@
 """One pick per need for a given track: same bassline, same bassline and mood, overall match, compromise.
 
 Six equal-weight feature blocks are compared by cosine similarity. The overall score is multiplied by
-the Camelot key and BPM penalties; the two bassline scores are not. "Overall" ranks by how often a track
-stays in the top 10 when the block weights are varied, so a pick does not hinge on the exact weights.
+the Camelot key and BPM penalties; the two bassline scores are not. "Overall" takes the best score among
+the tracks that stay in the top 10 when the block weights are varied, so a pick does not hinge on the
+exact weights.
 Read-only: nothing is written to the database.
 """
 
@@ -26,7 +27,7 @@ from .similarity import bpm_penalty, camelot_penalty
 TIMBRE_COLUMNS = [
     "spectral_centroid_mean", "spectral_centroid_std", "spectral_rolloff_mean", "spectral_flux_mean",
     "harmonic_ratio", "percussive_ratio", "mfcc_mean", "mfcc_std", "mfcc_delta_mean", "chroma_variance",
-    "chroma_entropy", "spectral_flatness", "zero_crossing_rate", "roughness", "vocal_presence",
+    "spectral_flatness", "zero_crossing_rate", "roughness", "vocal_presence",
 ]
 RHYTHM_COLUMNS = [
     "swing_score", "onset_strength_mean", "onset_strength_std", "beat_strength", "kick_rate", "perc_rate",
@@ -38,6 +39,7 @@ SEGMENT_TYPES = ["intro", "drop", "breakdown", "outro"]
 N_WEIGHTINGS = 500
 WEIGHT_RANGE = (0.5, 1.5)
 TOP_N = 10
+STABLE = 0.9  # share of weightings from which a track counts as stable; above it only the score matters
 
 NEEDS = {
     "bassline": "Stessa bassline",
@@ -170,7 +172,8 @@ class TrackRecommender:
         picks = {"bassline": best(bass)}
         if "essentia" in self.blocks:
             picks["bassline_mood"] = best(only("bass", "essentia"))
-        picks["overall"] = best(stability, overall)
+        stable = stability >= min(STABLE, stability[candidates].max())  # none that stable: the most stable ones
+        picks["overall"] = best(stable, overall)
         # The weaker of the two scores must be as high as possible: good on both, not great on one.
         picks["compromise"] = best(np.minimum(bass, overall))
         return [

@@ -1,5 +1,7 @@
 """Tests for the similarity matrix and anchored playlist search."""
 
+import sqlite3
+
 import numpy as np
 import pytest
 
@@ -71,6 +73,20 @@ def lib(tmp_path):
 
 
 class TestSimilarityMatrix:
+    def test_track_length_measure_is_ignored(self, lib):
+        db, _ = lib
+        _, before, _ = build_similarity_matrix(db, use_cache=False)
+        with sqlite3.connect(db) as conn:
+            conn.execute("UPDATE features SET chroma_entropy = track_id")
+        assert np.array_equal(before, build_similarity_matrix(db, use_cache=False)[1])
+
+    def test_cache_is_rebuilt_when_the_columns_change(self, lib, monkeypatch):
+        db, _ = lib
+        build_similarity_matrix(db)
+        assert build_similarity_matrix(db)[2]["cached"]
+        monkeypatch.setattr("src.matching.anchored_playlist.BASS_COLUMNS", ["sub_presence", "rumble_score"])
+        assert not build_similarity_matrix(db)[2]["cached"]
+
     def test_shape_symmetry_range(self, lib):
         db, ids = lib
         order, S, info = build_similarity_matrix(db, use_cache=False)

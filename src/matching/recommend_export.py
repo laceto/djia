@@ -41,7 +41,7 @@ NOTES = [
     "",
     "Stessa bassline: conta solo basso e sub. Key e BPM non pesano.",
     "Stessa bassline e stesso clima: basso ed Essentia (mood, voce, densità), 50/50. Key e BPM non pesano.",
-    "Simile nel complesso: tutti i dati, per key e BPM. Sceglie la traccia più stabile.",
+    "Simile nel complesso: tutti i dati, per key e BPM. Il punteggio più alto tra le tracce stabili (90% o più).",
     "Compromesso: la traccia migliore su bassline e complesso insieme.",
     "",
     "Bassline: somiglianza del basso, da -1 (opposto) a 1 (uguale).",
