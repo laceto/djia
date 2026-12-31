@@ -597,6 +597,44 @@ def cmd_anchored_playlist(args):
     return 0
 
 
+def cmd_recommend(args):
+    """Print the "what you are after -> track" table for every track matching the query."""
+    print_section("Recommend")
+
+    from .matching.recommend import NEEDS, TrackRecommender
+
+    db_path = args.db or "db/djia.db"
+    if not Path(db_path).exists():
+        print(f"Error: database {db_path} not found")
+        return 1
+    try:
+        recommender = TrackRecommender(db_path)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        return 1
+    track_ids = recommender.find(" ".join(args.query))
+    if not track_ids:
+        print(f"No analyzed track matches: {' '.join(args.query)}")
+        return 1
+
+    def bpm(value):
+        return "N/A" if value is None else f"{value:.0f}"
+
+    for track_id in track_ids[:args.limit]:
+        track = recommender.info(track_id)
+        print(f"\n{track['label']} (ID {track_id}, {bpm(track['bpm'])} BPM, {track['key'] or 'N/A'})")
+        rows = [
+            [NEEDS[p["need"]], p["label"][:60], p["id"], bpm(p["bpm"]), p["key"] or "N/A",
+             f"{p['bassline']:.2f}", f"{p['overall']:.2f}", f"{p['stability']:.0%}"]
+            for p in recommender.recommend(track_id)
+        ]
+        print(tabulate(rows, headers=["Cosa cerchi", "Traccia", "ID", "BPM", "Key", "Bassline", "Complesso",
+                                      "Stabilita"], tablefmt="github", disable_numparse=True))
+    if len(track_ids) > args.limit:
+        print(f"\n{len(track_ids) - args.limit} more match(es) not shown - narrow the text or raise --limit")
+    return 0
+
+
 def cmd_cluster_library(args):
     """Group tracks into clusters (crates) from the multi-block feature embedding."""
     print_section("Track Clustering")
@@ -796,6 +834,14 @@ Examples:
     anchored_parser.add_argument('--output', help='Also write the playlist to this CSV')
     anchored_parser.add_argument('--db', help='Database path (default: db/djia.db)')
     anchored_parser.set_defaults(func=cmd_anchored_playlist)
+
+    # Recommend command
+    recommend_parser = subparsers.add_parser(
+        'recommend', help='One pick per need for a track: same bassline, bassline + mood, overall, compromise')
+    recommend_parser.add_argument('query', nargs='+', help='Track ID, or words from artist/title/file name')
+    recommend_parser.add_argument('--limit', type=int, default=10, help='Max matching tracks to show (default: 10)')
+    recommend_parser.add_argument('--db', help='Database path (default: db/djia.db)')
+    recommend_parser.set_defaults(func=cmd_recommend)
 
     # Cluster library command
     cluster_parser = subparsers.add_parser(

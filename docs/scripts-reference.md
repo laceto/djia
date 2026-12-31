@@ -70,6 +70,14 @@ python -m src.cli anchored-playlist ID [ID ...] [-n 20] [--free-order] [--min-li
 #   twice) are never both used. The full matrix is cached in db/similarity_cache.npz (rebuilt when the DB
 #   changes; ~0.6 s cold, ~0.2 s warm for 1,273 tracks).
 
+# recommend — one pick per need for a track (ID, or words from artist/title/file name)
+python -m src.cli recommend QUERY [--limit 10] [--db PATH]
+#   e.g. recommend andomat 3000   → one table per matching track; recommend 766 → just that one
+#   Needs: same bassline (bassline/sub columns only), bassline + mood (adds Essentia, 50/50), overall (bass,
+#   Essentia, timbre, rhythm, mood, structure x key x BPM), compromise (best on both bassline and overall).
+#   "Stabilita" = share of 500 random block weightings (+/-50%) that keep the track in the overall top 10;
+#   the overall pick is the most stable one. Uses tagging-app corrections; read-only on the DB.
+
 # bassline — score bassline types for tracks already in the DB (no full re-analysis)
 python -m src.cli bassline [--track-id ID [ID ...]] [--only-missing] [--workers N] [--db PATH]
 #   writes bassline_rolling/deep_sub/offbeat/staccato/drone onto the features row. ~15 s/track,
