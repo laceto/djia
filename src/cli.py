@@ -607,6 +607,18 @@ def cmd_recommend(args):
     if not Path(db_path).exists():
         print(f"Error: database {db_path} not found")
         return 1
+    if bool(args.query) == args.all:
+        print("Error: give a track, or --all for the whole library")
+        return 1
+    if args.all:
+        from .matching.recommend_export import export_recommendations_xlsx
+        try:
+            count = export_recommendations_xlsx(db_path, args.output)
+        except (ValueError, PermissionError) as exc:  # PermissionError: the file is open in Excel
+            print(f"Error: {exc}")
+            return 1
+        print(f"Wrote {count} tracks to {args.output}")
+        return 0
     try:
         recommender = TrackRecommender(db_path)
     except ValueError as exc:
@@ -838,7 +850,11 @@ Examples:
     # Recommend command
     recommend_parser = subparsers.add_parser(
         'recommend', help='One pick per need for a track: same bassline, bassline + mood, overall, compromise')
-    recommend_parser.add_argument('query', nargs='+', help='Track ID, or words from artist/title/file name')
+    recommend_parser.add_argument('query', nargs='*', help='Track ID, or words from artist/title/file name')
+    recommend_parser.add_argument('--all', action='store_true',
+                                  help='Whole library to Excel, with the set phase of every track')
+    recommend_parser.add_argument('--output', default='results/tracce_consigliate.xlsx',
+                                  help='Excel file for --all (default: results/tracce_consigliate.xlsx)')
     recommend_parser.add_argument('--limit', type=int, default=10, help='Max matching tracks to show (default: 10)')
     recommend_parser.add_argument('--db', help='Database path (default: db/djia.db)')
     recommend_parser.set_defaults(func=cmd_recommend)
