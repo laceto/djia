@@ -125,9 +125,10 @@ Public entry points for programmatic use. Import the package from the repo root.
   `.recommend(track_id) -> [dict]` with one pick per need (`bassline`, `bassline_mood`, `overall`,
   `compromise`), each with `id`, `label`, `bpm`, `key`, `bassline`, `overall`, `stability`. Read-only.
 - **`tool_score.score_tools(db_path) -> {track_id: dict}`** — `score` (library percentile), seven 0-1 `elements`
-  (rhythm, no melody, no voice, light bass, neutral, constant, space; geometric mean) and the `weakest`.
+  (rhythm, minimal/repeated melody, no voice, light/dry bass, neutral, constant, space; geometric mean) and the `weakest`.
   DSP + Essentia data; never reads tags or corrections.
-- **`bridge.find_bridges(recommender, start_id, end_id, top_n=10) -> dict`** — `direct` link and ranked `bridges`.
+- **`bridge.find_bridges(recommender, start, end, top_n=10) -> dict`** — `direct` link and ranked `bridges`;
+  each end is one ID or a list of IDs (a block).
 - **`recommend_export.export_recommendations_xlsx(db_path, output) -> n_tracks`** — picks + phases to Excel.
 
 ## AI layer (`src/ai/`)

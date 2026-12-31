@@ -654,6 +654,15 @@ def cmd_bridge(args):
     from .matching.bridge import TRAITS, find_bridges
     from .matching.recommend import TrackRecommender
 
+    pair = [q for q in (args.start, args.end) if q is not None]
+    block = args.from_tracks is not None and args.to_tracks is not None
+    if len(pair) == 2 and args.from_tracks is None and args.to_tracks is None:
+        starts, stops = [args.start], [args.end]
+    elif block and not pair:
+        starts, stops = args.from_tracks, args.to_tracks
+    else:
+        print("Error: give two tracks (bridge A C) or two blocks (bridge --from A1 A2 --to C1 C2)")
+        return 1
     db_path = args.db or "db/djia.db"
     if not Path(db_path).exists():
         print(f"Error: database {db_path} not found")
@@ -661,14 +670,16 @@ def cmd_bridge(args):
     try:
         recommender = TrackRecommender(db_path)
         ends = []
-        for query in (args.start, args.end):
-            found = recommender.find(query)
-            if len(found) != 1:
-                print(f"'{query}' matches {len(found)} tracks - use one ID" + (":" if found else ""))
-                for track_id in found[:15]:
-                    print(f"  {track_id:>5}  {recommender.labels[track_id]}")
-                return 1
-            ends.append(found[0])
+        for queries in (starts, stops):
+            ends.append([])
+            for query in queries:
+                found = recommender.find(query)
+                if len(found) != 1:
+                    print(f"'{query}' matches {len(found)} tracks - use one ID" + (":" if found else ""))
+                    for track_id in found[:15]:
+                        print(f"  {track_id:>5}  {recommender.labels[track_id]}")
+                    return 1
+                ends[-1].append(found[0])
         result = find_bridges(recommender, *ends, top_n=args.limit)
     except ValueError as exc:
         print(f"Error: {exc}")
@@ -677,7 +688,7 @@ def cmd_bridge(args):
     def bpm(value):
         return "N/A" if value is None else f"{value:.0f}"
 
-    for name, track_id in zip("AC", ends):
+    for name, track_id in [("A", i) for i in ends[0]] + [("C", i) for i in ends[1]]:
         track = recommender.info(track_id)
         print(f"{name}: {track['label']} (ID {track_id}, {bpm(track['bpm'])} BPM, {track['key'] or 'N/A'})")
     print(f"Passaggio diretto A-C: {result['direct']:.2f}\n")
@@ -909,8 +920,11 @@ Examples:
 
     # Bridge command
     bridge_parser = subparsers.add_parser('bridge', help='Tracks that connect two others (from A to C through B)')
-    bridge_parser.add_argument('start', help='Track A: ID, or quoted words from artist/title/file name')
-    bridge_parser.add_argument('end', help='Track C: ID, or quoted words from artist/title/file name')
+    bridge_parser.add_argument('start', nargs='?', help='Track A: ID, or quoted words from artist/title/file name')
+    bridge_parser.add_argument('end', nargs='?', help='Track C: ID, or quoted words from artist/title/file name')
+    bridge_parser.add_argument('--from', dest='from_tracks', nargs='+', metavar='TRACK',
+                               help='Block A: several tracks, instead of a single one')
+    bridge_parser.add_argument('--to', dest='to_tracks', nargs='+', metavar='TRACK', help='Block C')
     bridge_parser.add_argument('--limit', type=int, default=10, help='Number of bridges to show (default: 10)')
     bridge_parser.add_argument('--db', help='Database path (default: db/djia.db)')
     bridge_parser.set_defaults(func=cmd_bridge)

@@ -1,8 +1,12 @@
 """How well each track works as a DJ tool: something to layer over another track. Measured data only.
 
-A tool is rhythm-led, has little melody, voice or bass, a neutral character, stays constant and leaves room. Each of the
-seven elements gets a 0-1 value. They are combined with a geometric mean, so one clear fault (a lead vocal, a
-dominant bass) cannot be offset by the others. Manual tags and corrections are never read.
+A tool is rhythm-led, has no lead melody or voice, a bass that is light or dry, a neutral character, a
+constant structure and leaves room. Each of the seven elements gets a 0-1 value. They are combined with a
+geometric mean, so one clear fault (a lead vocal, a bass that fills every gap) cannot be offset by the
+others. Manual tags and corrections are never read.
+
+Columns left out on purpose: ``chroma_entropy`` follows track length (rank correlation 0.99), and
+``harmonic_ratio`` mirrors ``percussive_ratio`` and follows the low end rather than the melody.
 """
 
 import sqlite3
@@ -15,14 +19,11 @@ from .anchored_playlist import _load, _table_exists
 PERCENTILE_ELEMENTS = {
     "rhythm": (("percussive_ratio", 1), ("perc_rate", 1), ("hat_rate", 1), ("onset_strength_mean", 1),
                ("onset_rate", 1), ("beat_confidence", 1)),
-    "no_melody": (("harmonic_ratio", -1), ("chroma_entropy", 1), ("chroma_variance", -1), ("vocal_presence", -1)),
-    "light_bass": (("bass_ratio", -1), ("sub_presence", -1), ("bassline_rolling", -1), ("bassline_deep_sub", -1),
-                   ("bassline_drone", -1)),
     "neutral": (("happy", -1), ("sad", -1), ("approachability", -1), ("engagement", -1), ("euphoric", -1)),
     "space": (("rms_mean", -1), ("crest_factor", 1), ("spectral_flux_mean", -1)),
 }
 ELEMENTS = {
-    "rhythm": "Ritmo", "no_melody": "Poca melodia", "no_voice": "Poca voce", "light_bass": "Basso leggero",
+    "rhythm": "Ritmo", "melody": "Melodia minima o ripetuta", "no_voice": "Poca voce", "bass": "Basso leggero o secco",
     "neutral": "Carattere neutro", "constant": "Struttura costante", "space": "Spazio",
 }
 EXTRA_COLUMNS = {"happy", "sad", "approachability", "engagement", "euphoric", "onset_rate", "beat_confidence"}
@@ -74,6 +75,17 @@ def score_tools(db_path: str = "db/djia.db") -> dict[int, dict]:
         name: np.mean([_percentile(sign * column(c)) for c, sign in columns], axis=0)
         for name, columns in PERCENTILE_ELEMENTS.items()
     }
+    # Harmonic content in the 200-3500 Hz band stands for melody. It counts less when the harmony and the
+    # timbre barely change over time, as with one repeated dub chord.
+    plain = _percentile(-column("vocal_presence"))
+    static = (_percentile(-column("chroma_variance")) + _percentile(-column("mfcc_delta_mean"))) / 2
+    parts["melody"] = np.maximum(plain, (plain + static) / 2)
+    # A bass is out of the way when there is little of it, or when it is short notes with silence between.
+    rolling, drone = column("bassline_rolling"), column("bassline_drone")
+    light = (_percentile(-(column("sub_ratio") + column("bass_ratio")))
+             + _percentile(-rolling) + _percentile(-drone)) / 3
+    dry = _percentile(column("bassline_staccato") * (1.0 - np.maximum(rolling, drone)))
+    parts["bass"] = np.maximum(light, dry)
     # Absolute values: a 1% and a 4% chance of voice both mean "no voice", whatever their percentiles.
     voice = cols["voice_prob"]
     parts["no_voice"] = np.where(np.isfinite(voice), 1.0 - np.nan_to_num(voice), 0.5)
