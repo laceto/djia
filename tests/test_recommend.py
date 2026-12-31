@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from src.cli import main
-from src.matching.recommend import NEEDS, TrackRecommender
+from src.matching.recommend import NEEDS, STABLE, TrackRecommender
 
 from .test_anchored_playlist import _make_db
 
@@ -27,6 +27,16 @@ def test_one_pick_per_need(lib):
     cos = bass @ bass[0] / (np.linalg.norm(bass, axis=1) * np.linalg.norm(bass[0]))
     assert picks.pop("bassline") == rec.ids[1 + int(np.argmax(cos[1:]))]
     assert set(picks.values()) <= set(ids["A"]) - {query}
+
+
+def test_overall_is_the_best_score_among_stable_tracks(lib):
+    db, _ = lib
+    rec = TrackRecommender(db)
+    for query in rec.ids:
+        pick = next(p for p in rec.recommend(query) if p["need"] == "overall")
+        others = [p for p in rec.recommend(query) if p["stability"] >= STABLE and p["id"] != query]
+        assert pick["stability"] >= STABLE
+        assert all(pick["overall"] >= p["overall"] for p in others)
 
 
 def test_deterministic(lib):
